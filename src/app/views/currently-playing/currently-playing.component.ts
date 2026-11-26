@@ -1,4 +1,13 @@
-﻿import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -6,9 +15,23 @@ import { SupabaseService, Videogame } from '../../services/supabase/supabase.ser
 import { NotificationService } from '../../services/notification/notification.service';
 import { GenreNormalizerService } from '../../services/genre-normalizer/genre-normalizer.service';
 import { PlatformNormalizerService } from '../../services/platform-normalizer/platform-normalizer.service';
-import { adjustHours, sortCurrentlyPlayingGames, SortMode } from './currently-playing.utils';
+import {
+  DedicationTier,
+  PlatformFamily,
+  PlatformStat,
+  SortMode,
+  adjustHours,
+  computeHourPercentage,
+  computePlatformStats,
+  computeRelativeBarWidth,
+  getDedicationTier,
+  getPlatformFamily,
+  sortCurrentlyPlayingGames,
+  splitPlatforms
+} from './currently-playing.utils';
 
 const MAX_ADDABLE_GAMES = 25;
+const SAVED_FLASH_DURATION_MS = 1200;
 
 export interface SortOption {
   readonly mode: SortMode;
@@ -20,13 +43,14 @@ export interface SortOption {
   templateUrl: './currently-playing.component.html',
   styleUrls: ['./currently-playing.component.scss'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     RouterModule,
     FormsModule
   ]
 })
-export class CurrentlyPlayingComponent implements OnInit {
+export class CurrentlyPlayingComponent implements OnInit, OnDestroy {
   private _supabaseService = inject(SupabaseService);
   private _notificationService = inject(NotificationService);
   private _genreNormalizer = inject(GenreNormalizerService);
@@ -43,6 +67,9 @@ export class CurrentlyPlayingComponent implements OnInit {
   private _activePlatform = signal<string>('Todos');
   private _sortMode = signal<SortMode>('hours-desc');
   private _savingGameIds = signal<ReadonlySet<string>>(new Set());
+  private _recentlySavedGameId = signal<string | null>(null);
+  private _savedFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private _isLightTheme = signal<boolean>(this.readStoredLightTheme());
 
   private _libraryGames = signal<Videogame[]>([]);
   private _libraryLoading = signal<boolean>(false);
@@ -57,7 +84,8 @@ export class CurrentlyPlayingComponent implements OnInit {
     { mode: 'platform', label: 'Plataforma' }
   ];
 
-  // Computed signals
+  public readonly skeletonItems: readonly number[] = [1, 2, 3, 4];
+
   public readonly currentlyPlayingGames = computed(() => this._currentlyPlayingGames());
   public readonly loading = computed(() => this._loading());
   public readonly error = computed(() => this._error());
@@ -68,30 +96,29 @@ export class CurrentlyPlayingComponent implements OnInit {
   public readonly activeGenre = computed(() => this._activeGenre());
   public readonly activePlatform = computed(() => this._activePlatform());
   public readonly sortMode = computed(() => this._sortMode());
+  public readonly isLightTheme = computed(() => this._isLightTheme());
 
   public readonly filteredGames = computed(() => {
     let games = this._currentlyPlayingGames();
 
-    // Filter by search term
     const search = this._searchTerm().toLowerCase().trim();
     if (search) {
       games = games.filter(game =>
         game.name?.toLowerCase().includes(search) ||
-        game.description?.toLowerCase().includes(search)
+        game.description?.toLowerCase().includes(search) ||
+        this.platformOf(game).toLowerCase().includes(search)
       );
     }
 
-    // Filter by genre
     if (this._activeGenre() !== 'Todos') {
       games = games.filter(game =>
         this._genreNormalizer.normalizeGenre(game.genre) === this._activeGenre()
       );
     }
 
-    // Filter by platform
     if (this._activePlatform() !== 'Todos') {
       games = games.filter(game =>
-        this.platformOf(game).split(' / ').includes(this._activePlatform())
+        this.platformListOf(game).includes(this._activePlatform())
       );
     }
 
@@ -103,8 +130,42 @@ export class CurrentlyPlayingComponent implements OnInit {
   );
 
   public readonly totalHours = computed(() =>
-    this._currentlyPlayingGames().reduce((sum, game) => sum + (game.hours_played || 0), 0)
+    Math.round(
+      this._currentlyPlayingGames().reduce((sum, game) => sum + (game.hours_played || 0), 0) * 10
+    ) / 10
   );
+
+  public readonly visibleTotalHours = computed(() =>
+    Math.round(
+      this.visibleGames().reduce((sum, game) => sum + (game.hours_played || 0), 0) * 10
+    ) / 10
+  );
+
+  public readonly totalDaysLabel = computed(() => {
+    const hours = this.totalHours();
+    if (hours < 24) {
+      return `${Math.round(hours)} h activas`;
+    }
+    const days = hours / 24;
+    return days >= 10 ? `${Math.round(days)} días` : `${days.toFixed(1)} días`;
+  });
+
+  public readonly maxHoursOverall = computed(() =>
+    this._currentlyPlayingGames().reduce((max, game) => Math.max(max, game.hours_played || 0), 0)
+  );
+
+  public readonly topPlayedGame = computed<Videogame | null>(() => {
+    const games = this._currentlyPlayingGames();
+    if (games.length === 0) return null;
+    return games.reduce((leader, current) =>
+      (current.hours_played || 0) > (leader.hours_played || 0) ? current : leader
+    );
+  });
+
+  public readonly platformStats = computed<readonly PlatformStat[]>(() =>
+    computePlatformStats(this._currentlyPlayingGames(), game => this.platformOf(game))
+  );
+
   public readonly hasGames = computed(() => this._currentlyPlayingGames().length > 0);
   public readonly hasFilteredGames = computed(() => this.filteredGames().length > 0);
 
@@ -143,43 +204,83 @@ export class CurrentlyPlayingComponent implements OnInit {
     return games.length > MAX_ADDABLE_GAMES;
   });
 
+  public constructor() {
+    effect(() => {
+      this.applyThemeClasses(this._isLightTheme());
+    });
+  }
+
   public ngOnInit(): void {
+    this._isLightTheme.set(this.readStoredLightTheme());
     this.checkReadOnlyUser();
     this.loadCurrentlyPlayingGames();
+  }
+
+  public ngOnDestroy(): void {
+    if (this._savedFlashTimer) {
+      clearTimeout(this._savedFlashTimer);
+      this._savedFlashTimer = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('light-theme');
+      document.querySelector('.main')?.classList.remove('light-theme');
+    }
   }
 
   public platformOf(game: Videogame): string {
     return this._platformNormalizer.normalizePlatform(game.platform);
   }
 
+  public platformListOf(game: Videogame): string[] {
+    return splitPlatforms(this.platformOf(game));
+  }
+
+  public platformFamilyOf(platform: string): PlatformFamily {
+    return getPlatformFamily(platform);
+  }
+
+  public primaryFamilyOf(game: Videogame): PlatformFamily {
+    const platforms = this.platformListOf(game);
+    return platforms.length > 1 ? 'multi' : getPlatformFamily(platforms[0]);
+  }
+
   public genreOf(game: Videogame): string {
     return this._genreNormalizer.normalizeGenre(game.genre);
+  }
+
+  public dedicationTierOf(game: Videogame): DedicationTier {
+    return getDedicationTier(game.hours_played || 0);
+  }
+
+  public hourShareOf(game: Videogame): number {
+    return computeHourPercentage(game.hours_played || 0, this.totalHours());
+  }
+
+  public barWidthOf(game: Videogame): number {
+    return computeRelativeBarWidth(game.hours_played || 0, this.maxHoursOverall());
   }
 
   public isSaving(gameId: string | undefined): boolean {
     return !!gameId && this._savingGameIds().has(gameId);
   }
 
-  private checkReadOnlyUser(): void {
-    this._supabaseService.isReadOnlyUser().then(isReadOnly => {
-      this._isReadOnlyUser.set(isReadOnly);
-    }).catch(() => {
-      this._isReadOnlyUser.set(false);
-    });
+  public isRecentlySaved(gameId: string | undefined): boolean {
+    return !!gameId && this._recentlySavedGameId() === gameId;
   }
 
-  private async loadCurrentlyPlayingGames(): Promise<void> {
-    try {
-      this._loading.set(true);
-      this._error.set(null);
+  public togglePlatformFilter(platform: string): void {
+    if (this._activePlatform() === platform) {
+      this._activePlatform.set('Todos');
+    } else {
+      this._activePlatform.set(platform);
+    }
+  }
 
-      const games = await this._supabaseService.getCurrentlyPlayingGames();
-      this._currentlyPlayingGames.set(games);
-    } catch (error: any) {
-      console.error('Error loading currently playing games:', error);
-      this._error.set('Error al cargar los juegos en progreso');
-    } finally {
-      this._loading.set(false);
+  public async toggleAddGamePanel(): Promise<void> {
+    if (this._showAddPanel()) {
+      this.closeAddGamePanel();
+    } else {
+      await this.openAddGamePanel();
     }
   }
 
@@ -221,24 +322,11 @@ export class CurrentlyPlayingComponent implements OnInit {
       this._currentlyPlayingGames.update(games => [{ ...game, currently_playing: true }, ...games]);
       this._notificationService.success(`${game.name} añadido a jugando ahora`);
       this.closeAddGamePanel();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error adding game to currently playing:', error);
       this._notificationService.error('Error al añadir el juego');
     } finally {
       this._addingGameId.set(null);
-    }
-  }
-
-  private async loadLibraryGames(): Promise<void> {
-    try {
-      this._libraryLoading.set(true);
-      const games = await this._supabaseService.getVideogames();
-      this._libraryGames.set(games);
-    } catch (error: any) {
-      console.error('Error loading library games:', error);
-      this._notificationService.error('Error al cargar tu biblioteca');
-    } finally {
-      this._libraryLoading.set(false);
     }
   }
 
@@ -258,11 +346,10 @@ export class CurrentlyPlayingComponent implements OnInit {
         this._notificationService.success(`${game.name} añadido a juegos en progreso`);
       } else {
         this._notificationService.success(`${game.name} eliminado de juegos en progreso`);
-        // Remove from local state if no longer currently playing
         const updatedGames = this._currentlyPlayingGames().filter(g => g.id !== game.id);
         this._currentlyPlayingGames.set(updatedGames);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error updating currently playing status:', error);
       this._notificationService.error('Error al actualizar el estado del juego');
     }
@@ -281,7 +368,12 @@ export class CurrentlyPlayingComponent implements OnInit {
   }
 
   public updateTempHours(value: number): void {
-    this._tempHours.set(value);
+    const parsed = Number(value);
+    this._tempHours.set(Number.isFinite(parsed) ? parsed : 0);
+  }
+
+  public adjustTempHours(delta: number): void {
+    this._tempHours.set(adjustHours(this._tempHours(), delta));
   }
 
   public async saveHours(game: Videogame): Promise<void> {
@@ -297,6 +389,7 @@ export class CurrentlyPlayingComponent implements OnInit {
     const saved = await this.persistHours(game, newHours);
     if (saved) {
       this._notificationService.success(`Horas actualizadas para ${game.name}`);
+      this.triggerSavedFlash(game.id);
       this.cancelEditingHours();
     }
   }
@@ -304,31 +397,9 @@ export class CurrentlyPlayingComponent implements OnInit {
   public async addHours(game: Videogame, increment: number): Promise<void> {
     if (this._isReadOnlyUser() || !game.id || this.isSaving(game.id)) return;
 
-    await this.persistHours(game, adjustHours(game.hours_played || 0, increment));
-  }
-
-  private async persistHours(game: Videogame, newHours: number): Promise<boolean> {
-    if (!game.id) return false;
-
-    const gameId = game.id;
-    this._savingGameIds.update(ids => new Set(ids).add(gameId));
-
-    try {
-      await this._supabaseService.updateGameHoursPlayed(gameId, newHours);
-      this._currentlyPlayingGames.update(games => games.map(currentGame =>
-        currentGame.id === gameId ? { ...currentGame, hours_played: newHours } : currentGame
-      ));
-      return true;
-    } catch (error: unknown) {
-      console.error('Error updating hours played:', error);
-      this._notificationService.error('Error al actualizar las horas jugadas');
-      return false;
-    } finally {
-      this._savingGameIds.update(ids => {
-        const nextIds = new Set(ids);
-        nextIds.delete(gameId);
-        return nextIds;
-      });
+    const saved = await this.persistHours(game, adjustHours(game.hours_played || 0, increment));
+    if (saved) {
+      this.triggerSavedFlash(game.id);
     }
   }
 
@@ -374,12 +445,14 @@ export class CurrentlyPlayingComponent implements OnInit {
   }
 
   public getPlatformIcon(platform: string): string {
-    const iconMap: { [key: string]: string } = {
+    const iconMap: Record<string, string> = {
       'PlayStation 5': 'assets/images/platforms/ps5-official.png',
       'PlayStation 4': 'assets/images/platforms/ps4.svg',
       'PlayStation 3': 'assets/images/platforms/ps3.svg',
       'PlayStation 2': 'assets/images/platforms/ps2.svg',
       'PlayStation': 'assets/images/platforms/ps.svg',
+      'PlayStation Portable': 'assets/images/platforms/psp.svg',
+      'PlayStation Vita': 'assets/images/platforms/ps-vita.svg',
       'Xbox Series X/S': 'assets/images/platforms/xbox-series-x.svg',
       'Xbox One': 'assets/images/platforms/xbox-one.svg',
       'Xbox 360': 'assets/images/platforms/xbox-360.svg',
@@ -388,6 +461,18 @@ export class CurrentlyPlayingComponent implements OnInit {
       'Nintendo Switch 2': 'assets/images/platforms/switch-2.svg',
       'Nintendo 3DS': 'assets/images/platforms/3ds.svg',
       'Nintendo DS': 'assets/images/platforms/ds.svg',
+      'Game Boy Advance': 'assets/images/platforms/game-boy-advance.svg',
+      'Game Boy Color': 'assets/images/platforms/game-boy-color.svg',
+      'Game Boy': 'assets/images/platforms/game-boy.svg',
+      'Nintendo 64': 'assets/images/platforms/n64.svg',
+      'GameCube': 'assets/images/platforms/gamecube.svg',
+      'Wii': 'assets/images/platforms/wii.svg',
+      'Wii U': 'assets/images/platforms/wii-u.svg',
+      'SNES': 'assets/images/platforms/snes.svg',
+      'NES': 'assets/images/platforms/nes.svg',
+      'Sega Genesis': 'assets/images/platforms/sega-genesis.svg',
+      'Sega Saturn': 'assets/images/platforms/sega-saturn.svg',
+      'Dreamcast': 'assets/images/platforms/dreamcast.svg',
       'PC': 'assets/images/platforms/pc.svg',
       'Steam': 'assets/images/platforms/steam.svg',
       'Steam Deck': 'assets/images/platforms/steam-deck.svg',
@@ -395,7 +480,8 @@ export class CurrentlyPlayingComponent implements OnInit {
       'Mobile': 'assets/images/platforms/mobile.svg',
       'Android': 'assets/images/platforms/android.svg',
       'iOS': 'assets/images/platforms/ios.svg',
-      'Sin plataforma': 'assets/images/platforms/unknown.svg'
+      'Sin plataforma': 'assets/images/platforms/unknown.svg',
+      'Desconocida': 'assets/images/platforms/unknown.svg'
     };
 
     if (iconMap[platform]) {
@@ -403,13 +489,130 @@ export class CurrentlyPlayingComponent implements OnInit {
     }
 
     const platformLower = platform.toLowerCase();
+    if (platformLower.includes('vita')) return 'assets/images/platforms/ps-vita.svg';
+    if (platformLower.includes('psp') || platformLower.includes('portable')) return 'assets/images/platforms/psp.svg';
     if (platformLower.includes('playstation') || platformLower.includes('ps')) return 'assets/images/platforms/ps.svg';
     if (platformLower.includes('xbox')) return 'assets/images/platforms/xbox.svg';
     if (platformLower.includes('switch 2') || platformLower.includes('switch2')) return 'assets/images/platforms/switch-2.svg';
+    if (platformLower.includes('3ds')) return 'assets/images/platforms/3ds.svg';
+    if (platformLower.includes('ds')) return 'assets/images/platforms/ds.svg';
+    if (platformLower.includes('advance') || platformLower.includes('gba')) return 'assets/images/platforms/game-boy-advance.svg';
+    if (platformLower.includes('game boy color') || platformLower.includes('gbc')) return 'assets/images/platforms/game-boy-color.svg';
+    if (platformLower.includes('game boy') || platformLower.includes('gameboy')) return 'assets/images/platforms/game-boy.svg';
+    if (platformLower.includes('64')) return 'assets/images/platforms/n64.svg';
+    if (platformLower.includes('gamecube')) return 'assets/images/platforms/gamecube.svg';
+    if (platformLower.includes('wii u')) return 'assets/images/platforms/wii-u.svg';
+    if (platformLower.includes('wii')) return 'assets/images/platforms/wii.svg';
+    if (platformLower.includes('snes') || platformLower.includes('super nintendo')) return 'assets/images/platforms/snes.svg';
+    if (platformLower.includes('nes')) return 'assets/images/platforms/nes.svg';
     if (platformLower.includes('nintendo') || platformLower.includes('switch')) return 'assets/images/platforms/switch.svg';
+    if (platformLower.includes('dreamcast')) return 'assets/images/platforms/dreamcast.svg';
+    if (platformLower.includes('saturn')) return 'assets/images/platforms/sega-saturn.svg';
+    if (platformLower.includes('genesis') || platformLower.includes('mega drive') || platformLower.includes('sega')) return 'assets/images/platforms/sega-genesis.svg';
     if (platformLower.includes('pc') || platformLower.includes('steam')) return 'assets/images/platforms/pc.svg';
     if (platformLower.includes('mobile') || platformLower.includes('android') || platformLower.includes('ios')) return 'assets/images/platforms/mobile.svg';
 
     return 'assets/images/platforms/gaming.svg';
+  }
+
+  public isWidePlatformLogo(platform: string): boolean {
+    return (
+      platform === 'PlayStation 5' ||
+      platform === 'PlayStation 4' ||
+      platform === 'PlayStation 3' ||
+      platform === 'PlayStation 2' ||
+      platform === 'PlayStation Portable' ||
+      platform === 'PlayStation Vita' ||
+      platform === 'Xbox 360' ||
+      platform === 'Xbox One' ||
+      platform === 'Game Boy Advance' ||
+      platform === 'Game Boy Color' ||
+      platform === 'Nintendo 3DS' ||
+      platform === 'Wii' ||
+      platform === 'Wii U'
+    );
+  }
+
+  private readStoredLightTheme(): boolean {
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem('gaming-library-theme') === 'light';
+  }
+
+  private applyThemeClasses(isLight: boolean): void {
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('light-theme', isLight);
+    document.querySelector('.main')?.classList.toggle('light-theme', isLight);
+  }
+
+  private triggerSavedFlash(gameId: string): void {
+    if (this._savedFlashTimer) {
+      clearTimeout(this._savedFlashTimer);
+    }
+    this._recentlySavedGameId.set(gameId);
+    this._savedFlashTimer = setTimeout(() => {
+      this._recentlySavedGameId.set(null);
+      this._savedFlashTimer = null;
+    }, SAVED_FLASH_DURATION_MS);
+  }
+
+  private checkReadOnlyUser(): void {
+    this._supabaseService.isReadOnlyUser().then(isReadOnly => {
+      this._isReadOnlyUser.set(isReadOnly);
+    }).catch(() => {
+      this._isReadOnlyUser.set(false);
+    });
+  }
+
+  private async loadCurrentlyPlayingGames(): Promise<void> {
+    try {
+      this._loading.set(true);
+      this._error.set(null);
+
+      const games = await this._supabaseService.getCurrentlyPlayingGames();
+      this._currentlyPlayingGames.set(games);
+    } catch (error: unknown) {
+      console.error('Error loading currently playing games:', error);
+      this._error.set('Error al cargar los juegos en progreso');
+    } finally {
+      this._loading.set(false);
+    }
+  }
+
+  private async loadLibraryGames(): Promise<void> {
+    try {
+      this._libraryLoading.set(true);
+      const games = await this._supabaseService.getVideogames();
+      this._libraryGames.set(games);
+    } catch (error: unknown) {
+      console.error('Error loading library games:', error);
+      this._notificationService.error('Error al cargar tu biblioteca');
+    } finally {
+      this._libraryLoading.set(false);
+    }
+  }
+
+  private async persistHours(game: Videogame, newHours: number): Promise<boolean> {
+    if (!game.id) return false;
+
+    const gameId = game.id;
+    this._savingGameIds.update(ids => new Set(ids).add(gameId));
+
+    try {
+      await this._supabaseService.updateGameHoursPlayed(gameId, newHours);
+      this._currentlyPlayingGames.update(games => games.map(currentGame =>
+        currentGame.id === gameId ? { ...currentGame, hours_played: newHours } : currentGame
+      ));
+      return true;
+    } catch (error: unknown) {
+      console.error('Error updating hours played:', error);
+      this._notificationService.error('Error al actualizar las horas jugadas');
+      return false;
+    } finally {
+      this._savingGameIds.update(ids => {
+        const nextIds = new Set(ids);
+        nextIds.delete(gameId);
+        return nextIds;
+      });
+    }
   }
 }

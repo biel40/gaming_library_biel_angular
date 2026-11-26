@@ -1,4 +1,11 @@
-<div class="currently-playing-container">
+<div class="currently-playing-container" [class.light-theme]="isLightTheme()">
+    <div class="ambient-stage" aria-hidden="true">
+        <span class="ambient-orb orb-gold"></span>
+        <span class="ambient-orb orb-cyan"></span>
+        <span class="ambient-orb orb-violet"></span>
+        <span class="ambient-grid"></span>
+    </div>
+
     <header class="page-header">
         <a routerLink="/dashboard" class="icon-button back-button" title="Volver al dashboard"
             aria-label="Volver al dashboard">
@@ -6,28 +13,36 @@
         </a>
 
         <div class="heading">
-            <span class="eyebrow">En marcha</span>
+            <span class="eyebrow">
+                <span class="live-beacon" aria-hidden="true"></span>
+                <span>En marcha</span>
+            </span>
             <h1>Jugando ahora</h1>
         </div>
 
-        <button type="button" class="icon-button refresh-button" title="Actualizar juegos"
-            aria-label="Actualizar juegos" [disabled]="loading()" (click)="refreshGames()">
-            <span class="material-icons" [class.spinning]="loading()">refresh</span>
-        </button>
+        <div class="header-actions">
+            @if (!loading() && !error() && !isReadOnlyUser()) {
+            <button type="button" class="add-header-button" [class.active]="showAddPanel()"
+                title="Añadir juego de tu biblioteca" aria-label="Añadir juego de tu biblioteca"
+                [attr.aria-expanded]="showAddPanel()" (click)="toggleAddGamePanel()">
+                <span class="material-icons">{{ showAddPanel() ? 'close' : 'add' }}</span>
+                <span class="add-header-label">{{ showAddPanel() ? 'Cerrar' : 'Añadir' }}</span>
+            </button>
+            }
+
+            <button type="button" class="icon-button refresh-button" title="Actualizar juegos"
+                aria-label="Actualizar juegos" [disabled]="loading()" (click)="refreshGames()">
+                <span class="material-icons" [class.spinning]="loading()">refresh</span>
+            </button>
+        </div>
     </header>
 
-    @if (!loading() && !error() && !isReadOnlyUser()) {
+    @if (!loading() && !error() && !isReadOnlyUser() && showAddPanel()) {
     <section class="add-game-section" aria-label="Añadir juego a jugando ahora">
-        @if (!showAddPanel()) {
-        <button type="button" class="add-game-trigger" (click)="openAddGamePanel()">
-            <span class="material-icons">add_circle_outline</span>
-            <span>Añadir juego de tu biblioteca</span>
-        </button>
-        } @else {
         <div class="add-game-panel">
             <div class="add-game-header">
                 <span class="material-icons">search</span>
-                <input type="text" class="add-game-input" placeholder="Buscar en tu biblioteca..."
+                <input type="text" class="add-game-input" placeholder="Buscar en tu biblioteca para añadir..."
                     aria-label="Buscar juego para añadir" [ngModel]="addSearchTerm()"
                     (ngModelChange)="updateAddSearchTerm($event)" autofocus>
                 <button type="button" class="close-add-panel" title="Cerrar" aria-label="Cerrar selector"
@@ -53,15 +68,18 @@
                     <button type="button" class="add-game-option" [disabled]="isAddingGame(game.id)"
                         (click)="addGameToCurrentlyPlaying(game)">
                         <img class="add-game-thumb" [src]="game.image_url" [alt]="game.name"
-                            onerror="this.src='/assets/images/placeholder-game.png'">
+                            onerror="this.src='/assets/images/game-cover-placeholder.svg'">
                         <span class="add-game-info">
                             <span class="add-game-name">{{ game.name }}</span>
                             <span class="add-game-platform">{{ platformOf(game) }}</span>
                         </span>
+                        @if (game.hours_played) {
+                        <span class="add-game-hours">{{ formatHours(game.hours_played) }}</span>
+                        }
                         @if (isAddingGame(game.id)) {
                         <div class="loading-spinner tiny"></div>
                         } @else {
-                        <span class="material-icons add-game-icon">add</span>
+                        <span class="material-icons add-game-icon">add_circle</span>
                         }
                     </button>
                 </li>
@@ -72,34 +90,113 @@
             }
             }
         </div>
-        }
     </section>
     }
 
     @if (!loading() && !error() && hasGames()) {
-    <section class="overview" aria-label="Resumen de juegos en marcha">
-        <div class="overview-item">
-            <span class="overview-value">{{ currentlyPlayingGames().length }}</span>
-            <span class="overview-label">en marcha</span>
+    <section class="overview telemetry-deck" aria-label="Resumen de horas y plataformas">
+        <div class="summary-strip">
+            <div class="summary-kpis">
+                <div class="kpi-item kpi-hours">
+                    <span class="kpi-icon">
+                        <span class="material-icons">schedule</span>
+                    </span>
+                    <div class="kpi-copy">
+                        <strong class="overview-value accent">{{ formatHours(totalHours()) }}</strong>
+                        <span class="overview-label">≈ {{ totalDaysLabel() }}</span>
+                    </div>
+                </div>
+
+                <span class="kpi-divider" aria-hidden="true"></span>
+
+                <div class="kpi-item kpi-count">
+                    <span class="kpi-icon">
+                        <span class="material-icons">sports_esports</span>
+                    </span>
+                    <div class="kpi-copy">
+                        <strong class="overview-value">{{ currentlyPlayingGames().length }}</strong>
+                        <span class="overview-label">
+                            {{ currentlyPlayingGames().length === 1 ? 'juego activo' : 'juegos activos' }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            @if (topPlayedGame(); as topGame) {
+            <a class="spotlight-chip" [routerLink]="['/game', topGame.id]"
+                [attr.data-family]="primaryFamilyOf(topGame)" [attr.aria-label]="'Abrir juego líder: ' + topGame.name">
+                <div class="spotlight-ambient" aria-hidden="true">
+                    <img [src]="topGame.image_url" alt="" onerror="this.style.display='none'">
+                </div>
+                <div class="spotlight-thumb">
+                    <img [src]="topGame.image_url" [alt]="topGame.name"
+                        onerror="this.src='/assets/images/game-cover-placeholder.svg'">
+                    <span class="spotlight-crown" aria-hidden="true">
+                        <span class="material-icons">workspace_premium</span>
+                    </span>
+                </div>
+                <div class="spotlight-body">
+                    <span class="spotlight-kicker">Top dedicado</span>
+                    <strong class="spotlight-title">{{ topGame.name }}</strong>
+                </div>
+                <span class="spotlight-hours">{{ formatHours(topGame.hours_played || 0) }}</span>
+                <span class="material-icons spotlight-arrow" aria-hidden="true">chevron_right</span>
+            </a>
+            }
         </div>
-        <div class="overview-divider"></div>
-        <div class="overview-item">
-            <span class="overview-value accent">{{ formatHours(totalHours()) }}</span>
-            <span class="overview-label">registradas</span>
+
+        @if (platformStats().length > 0) {
+        <div class="platform-radar">
+            <div class="platform-strip" role="tablist" aria-label="Filtrar por plataforma">
+                <button type="button" class="platform-pill platform-pill-all" role="tab"
+                    [attr.aria-selected]="activePlatform() === 'Todos'"
+                    [class.active]="activePlatform() === 'Todos'"
+                    (click)="filterByPlatform('Todos')">
+                    <span class="pill-all-icon">
+                        <span class="material-icons">apps</span>
+                    </span>
+                    <span class="pill-copy">
+                        <span class="pill-name">Todas</span>
+                        <span class="pill-meta">{{ currentlyPlayingGames().length }}</span>
+                    </span>
+                </button>
+
+                @for (stat of platformStats(); track stat.platform) {
+                <button type="button" class="platform-pill" role="tab"
+                    [attr.data-family]="stat.family"
+                    [attr.aria-selected]="activePlatform() === stat.platform"
+                    [class.active]="activePlatform() === stat.platform"
+                    (click)="togglePlatformFilter(stat.platform)">
+                    <span class="pill-logo">
+                        <img [src]="getPlatformIcon(stat.platform)"
+                            [class.ps5-logo]="isWidePlatformLogo(stat.platform)" alt="">
+                    </span>
+                    <span class="pill-copy">
+                        <span class="pill-name">{{ stat.platform }}</span>
+                        <span class="pill-meta">
+                            {{ stat.hours > 0 ? formatHours(stat.hours) : stat.count + (stat.count === 1 ? ' juego' : ' juegos') }}
+                        </span>
+                    </span>
+                </button>
+                }
+            </div>
         </div>
+        }
     </section>
 
-    <section class="controls" aria-label="Buscar, filtrar y ordenar">
-        <div class="search-field">
-            <span class="material-icons">search</span>
-            <input type="search" aria-label="Buscar juegos" placeholder="Buscar en tu lista" [ngModel]="searchTerm()"
-                (ngModelChange)="updateSearchTerm($event)">
-            @if (searchTerm()) {
-            <button type="button" class="clear-button" title="Borrar búsqueda" aria-label="Borrar búsqueda"
-                (click)="updateSearchTerm('')">
-                <span class="material-icons">close</span>
-            </button>
-            }
+    <section class="controls" aria-label="Buscar, organizar y ordenar">
+        <div class="controls-primary">
+            <div class="search-field">
+                <span class="material-icons">search</span>
+                <input type="search" aria-label="Buscar juegos" placeholder="Buscar juego o plataforma..."
+                    [ngModel]="searchTerm()" (ngModelChange)="updateSearchTerm($event)">
+                @if (searchTerm()) {
+                <button type="button" class="clear-button" title="Borrar búsqueda" aria-label="Borrar búsqueda"
+                    (click)="updateSearchTerm('')">
+                    <span class="material-icons">close</span>
+                </button>
+                }
+            </div>
         </div>
 
         <div class="select-row">
@@ -124,18 +221,6 @@
             </label>
             }
 
-            @if (uniquePlatforms().length > 2) {
-            <label class="select-control">
-                <span class="material-icons">sports_esports</span>
-                <select aria-label="Filtrar por plataforma" [ngModel]="activePlatform()"
-                    (ngModelChange)="filterByPlatform($event)">
-                    @for (platform of uniquePlatforms(); track platform) {
-                    <option [value]="platform">{{ platform }}</option>
-                    }
-                </select>
-            </label>
-            }
-
             @if (getActiveFiltersCount() > 0) {
             <button type="button" class="reset-button" title="Limpiar filtros" aria-label="Limpiar filtros"
                 (click)="resetFilters()">
@@ -148,9 +233,19 @@
     }
 
     @if (loading()) {
-    <div class="state-container">
-        <div class="loading-spinner"></div>
-        <p>Cargando tus partidas...</p>
+    <div class="skeleton-stage" aria-live="polite" aria-label="Cargando juegos en marcha">
+        <div class="skeleton-block skeleton-deck"></div>
+        <div class="skeleton-list">
+            @for (item of skeletonItems; track item) {
+            <div class="skeleton-card">
+                <div class="skeleton-block skeleton-cover"></div>
+                <div class="skeleton-lines">
+                    <div class="skeleton-block skeleton-title"></div>
+                    <div class="skeleton-block skeleton-bar"></div>
+                </div>
+            </div>
+            }
+        </div>
     </div>
     }
 
@@ -170,11 +265,18 @@
     <div class="state-container">
         <span class="material-icons state-icon">sports_esports</span>
         <h2>No tienes juegos en marcha</h2>
-        <p>Marca un juego como “jugando actualmente” desde su ficha para empezar tu lista.</p>
+        <p>Añade un título desde tu biblioteca para empezar a llevar el pulso de tus partidas y horas.</p>
+        @if (!isReadOnlyUser()) {
+        <button type="button" class="state-action" (click)="openAddGamePanel()">
+            <span class="material-icons">add_circle_outline</span>
+            Añadir juego
+        </button>
+        } @else {
         <a routerLink="/dashboard" class="state-action">
             <span class="material-icons">library_books</span>
             Abrir biblioteca
         </a>
+        }
     </div>
     }
 
@@ -182,6 +284,7 @@
     <div class="state-container compact">
         <span class="material-icons state-icon">search_off</span>
         <h2>No hay coincidencias</h2>
+        <p>Prueba a limpiar la búsqueda o seleccionar otra plataforma.</p>
         <button type="button" class="state-action" (click)="resetFilters()">
             <span class="material-icons">filter_alt_off</span>
             Limpiar filtros
@@ -192,32 +295,68 @@
     @if (!loading() && !error() && hasFilteredGames()) {
     <main class="queue">
         <header class="queue-header">
-            <h2>Tu lista</h2>
-            <span>{{ visibleGames().length }} de {{ currentlyPlayingGames().length }}</span>
+            <div class="queue-title-group">
+                <h2>
+                    @if (activePlatform() !== 'Todos') {
+                    {{ activePlatform() }}
+                    } @else {
+                    Ranking de dedicación
+                    }
+                </h2>
+                <span class="queue-pill">{{ visibleGames().length }}</span>
+            </div>
+            <span class="queue-hours-summary">{{ formatHours(visibleTotalHours()) }}</span>
         </header>
 
         <div class="game-list">
-            @for (game of visibleGames(); track game.id) {
-            <article class="game-row">
-                <a class="game-cover" [routerLink]="['/game', game.id]" [attr.aria-label]="'Abrir ' + game.name">
-                    <img [src]="game.image_url" [alt]="game.name"
-                        onerror="this.src='/assets/images/placeholder-game.png'">
-                </a>
+            @for (game of visibleGames(); track game.id; let idx = $index) {
+            <ng-container
+                *ngTemplateOutlet="gameCard; context: { $implicit: game, index: idx, rank: sortMode() === 'hours-desc' ? idx + 1 : null }"></ng-container>
+            }
+        </div>
+    </main>
+    }
+</div>
 
-                <div class="game-main">
-                    <div class="game-platform">
-                        <img [src]="getPlatformIcon(platformOf(game))" [class.ps5-logo]="platformOf(game) === 'PlayStation 5'"
-                            alt="">
-                        <span>{{ platformOf(game) }}</span>
-                    </div>
-                    <a class="game-title" [routerLink]="['/game', game.id]">{{ game.name }}</a>
-                    <span class="game-genre">{{ genreOf(game) }}</span>
+<ng-template #gameCard let-game let-index="index" let-rank="rank">
+    <article class="game-row" [attr.data-family]="primaryFamilyOf(game)" [attr.data-tier]="dedicationTierOf(game)"
+        [class.recently-saved]="isRecentlySaved(game.id)" [class.is-editing]="editingHours() === game.id"
+        [style.--stagger-index]="index">
+        <div class="card-ambient" aria-hidden="true">
+            <img [src]="game.image_url" alt="" loading="lazy" onerror="this.style.display='none'">
+        </div>
+        <div class="card-shine" aria-hidden="true"></div>
 
-                    <div class="time-control">
-                        @if (editingHours() !== game.id) {
-                        <div class="time-total">
-                            <span class="time-label">Tiempo</span>
-                            <strong>{{ formatHours(game.hours_played || 0) }}</strong>
+        <a class="game-cover" [routerLink]="['/game', game.id]" [attr.aria-label]="'Abrir ' + game.name">
+            <img [src]="game.image_url" [alt]="game.name" loading="lazy"
+                onerror="this.src='/assets/images/game-cover-placeholder.svg'">
+            @if (rank && rank <= 3) {
+            <span class="rank-badge" [attr.data-rank]="rank">#{{ rank }}</span>
+            }
+        </a>
+
+        <div class="game-main">
+            <div class="platform-badges">
+                @for (plat of platformListOf(game); track plat) {
+                <span class="game-platform" [attr.data-family]="platformFamilyOf(plat)">
+                    <img [src]="getPlatformIcon(plat)" [class.ps5-logo]="isWidePlatformLogo(plat)" alt="">
+                    <span>{{ plat }}</span>
+                </span>
+                }
+            </div>
+
+            <a class="game-title" [routerLink]="['/game', game.id]">{{ game.name }}</a>
+            <span class="game-genre">{{ genreOf(game) }}</span>
+
+            <div class="time-control">
+                @if (editingHours() !== game.id) {
+                <div class="time-showcase">
+                    <div class="time-header">
+                        <div class="time-value-row">
+                            <strong class="hours-figure">{{ formatHours(game.hours_played || 0) }}</strong>
+                            @if (hourShareOf(game) >= 5) {
+                            <span class="time-share">{{ hourShareOf(game) }}%</span>
+                            }
                         </div>
 
                         @if (!isReadOnlyUser()) {
@@ -229,38 +368,52 @@
                             </button>
                         </div>
                         }
-                        } @else {
-                        <ng-container *ngTemplateOutlet="hoursEditor; context: { $implicit: game }"></ng-container>
-                        }
+                    </div>
+
+                    <div class="dedication-track" [attr.aria-label]="'Tiempo relativo: ' + barWidthOf(game) + '%'">
+                        <div class="dedication-fill" [attr.data-tier]="dedicationTierOf(game)"
+                            [style.width.%]="barWidthOf(game)"></div>
                     </div>
                 </div>
+                } @else {
+                <ng-container *ngTemplateOutlet="hoursEditor; context: { $implicit: game }"></ng-container>
+                }
+            </div>
+        </div>
 
-                <div class="game-actions">
-                    <a class="details-action" [routerLink]="['/game', game.id]">
-                        <span class="material-icons">open_in_new</span>
-                        <span>Detalles</span>
-                    </a>
-                    @if (!isReadOnlyUser()) {
-                    <button type="button" class="pause-action" title="Quitar de jugando ahora"
-                        (click)="toggleCurrentlyPlaying(game)">
-                        <span class="material-icons">pause_circle_outline</span>
-                        <span>Pausar</span>
-                    </button>
-                    }
-                </div>
-            </article>
+        <div class="game-actions">
+            <a class="details-action" [routerLink]="['/game', game.id]">
+                <span class="material-icons">open_in_new</span>
+                <span>Detalles</span>
+            </a>
+            @if (!isReadOnlyUser()) {
+            <button type="button" class="pause-action" title="Quitar de jugando ahora"
+                (click)="toggleCurrentlyPlaying(game)">
+                <span class="material-icons">pause_circle_outline</span>
+                <span>Pausar</span>
+            </button>
             }
         </div>
-    </main>
-    }
-</div>
+    </article>
+</ng-template>
 
 <ng-template #hoursEditor let-game>
     <div class="hours-editor">
-        <label [for]="'hours-' + game.id">Horas totales</label>
+        <div class="editor-top">
+            <label [for]="'hours-' + game.id">Horas totales</label>
+            <div class="editor-quick-chips">
+                <button type="button" class="quick-chip" [disabled]="isSaving(game.id)"
+                    (click)="adjustTempHours(0.5)">+0.5h</button>
+                <button type="button" class="quick-chip" [disabled]="isSaving(game.id)"
+                    (click)="adjustTempHours(1)">+1h</button>
+                <button type="button" class="quick-chip" [disabled]="isSaving(game.id)"
+                    (click)="adjustTempHours(5)">+5h</button>
+            </div>
+        </div>
         <div class="editor-row">
             <input type="number" inputmode="decimal" [id]="'hours-' + game.id" min="0" step="0.5"
-                [ngModel]="tempHours()" (ngModelChange)="updateTempHours($event)">
+                [ngModel]="tempHours()" (ngModelChange)="updateTempHours($event)"
+                (keydown.enter)="saveHours(game)" (keydown.escape)="cancelEditingHours()">
             <button type="button" class="confirm-button" title="Guardar" aria-label="Guardar horas"
                 [disabled]="isSaving(game.id)" (click)="saveHours(game)">
                 <span class="material-icons">check</span>

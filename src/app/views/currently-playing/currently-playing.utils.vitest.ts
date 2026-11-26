@@ -4,7 +4,17 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { Videogame } from '../../services/supabase/supabase.service';
-import { adjustHours, sortCurrentlyPlayingGames } from './currently-playing.utils';
+import {
+  adjustHours,
+  computeHourPercentage,
+  computePlatformStats,
+  computeRelativeBarWidth,
+  getDedicationLabel,
+  getDedicationTier,
+  getPlatformFamily,
+  sortCurrentlyPlayingGames,
+  splitPlatforms
+} from './currently-playing.utils';
 
 describe('currently playing utilities', () => {
   it('adjusts session hours in half-hour steps without going below zero', () => {
@@ -25,6 +35,62 @@ describe('currently playing utilities', () => {
     expect(games.map(game => game.id)).toEqual(['1', '2', '3']);
   });
 
+  it('splits compound platforms and resolves brand families accurately', () => {
+    expect(splitPlatforms('PlayStation 3 / Xbox 360 / PC')).toEqual([
+      'PlayStation 3',
+      'Xbox 360',
+      'PC'
+    ]);
+    expect(splitPlatforms('')).toEqual(['Desconocida']);
+
+    expect(getPlatformFamily('PlayStation 5')).toBe('playstation');
+    expect(getPlatformFamily('Nintendo Switch')).toBe('nintendo');
+    expect(getPlatformFamily('Xbox Series X/S')).toBe('xbox');
+    expect(getPlatformFamily('PC')).toBe('pc');
+    expect(getPlatformFamily('Android')).toBe('mobile');
+    expect(getPlatformFamily('PlayStation 3 / PC')).toBe('multi');
+    expect(getPlatformFamily('Desconocida')).toBe('other');
+  });
+
+  it('computes dedication tiers, shares and clamped bar widths', () => {
+    expect(getDedicationTier(455)).toBe('legend');
+    expect(getDedicationTier(120)).toBe('veteran');
+    expect(getDedicationTier(45)).toBe('active');
+    expect(getDedicationTier(8)).toBe('fresh');
+    expect(getDedicationTier(0)).toBe('untracked');
+
+    expect(getDedicationLabel('legend')).toBe('Leyenda');
+    expect(getDedicationLabel('veteran')).toBe('Veterano');
+    expect(getDedicationLabel('active')).toBe('En racha');
+    expect(getDedicationLabel('fresh')).toBe('En curso');
+    expect(getDedicationLabel('untracked')).toBe('Sin horas');
+
+    expect(computeHourPercentage(250, 1000)).toBe(25);
+    expect(computeHourPercentage(0, 1000)).toBe(0);
+    expect(computeHourPercentage(50, 0)).toBe(0);
+
+    expect(computeRelativeBarWidth(400, 400)).toBe(100);
+    expect(computeRelativeBarWidth(1, 400)).toBe(6);
+    expect(computeRelativeBarWidth(0, 400)).toBe(0);
+  });
+
+  it('aggregates platform stats ordered by total hours', () => {
+    const games: Videogame[] = [
+      { id: '1', name: 'Black Ops II', platform: 'PlayStation 3 / PC', hours_played: 300 },
+      { id: '2', name: 'Wuthering Waves', platform: 'PC', hours_played: 400 },
+      { id: '3', name: 'Metaphor', platform: 'PlayStation 5', hours_played: 50 },
+      { id: '4', name: 'OMORI', platform: 'Nintendo Switch', hours_played: 30 }
+    ];
+
+    const stats = computePlatformStats(games, game => game.platform || '');
+    expect(stats[0]).toMatchObject({ platform: 'PC', family: 'pc', count: 2, hours: 550 });
+    expect(stats.find(stat => stat.platform === 'PlayStation 3')).toMatchObject({
+      family: 'playstation',
+      count: 1,
+      hours: 150
+    });
+  });
+
   it('keeps filters and hours editing touch friendly on mobile', () => {
     const stylesheet = readFileSync(
       resolve('src/app/views/currently-playing/currently-playing.component.scss'),
@@ -36,6 +102,7 @@ describe('currently playing utilities', () => {
     expect(mobileStyles).toMatch(/\.hours-actions[\s\S]*?button[\s\S]*?min-height: 44px/);
     expect(mobileStyles).toMatch(/\.game-actions[\s\S]*?grid-column: 1 \/ -1/);
     expect(mobileStyles).toMatch(/\.game-actions[\s\S]*?(?:a,|a,[\s\S]*?button)[\s\S]*?min-height: 44px/);
+    expect(mobileStyles).toMatch(/\.platform-pill\.active[\s\S]*?box-shadow: none/);
   });
 
   it('gives game rows more presence on large screens', () => {
