@@ -18,7 +18,13 @@ export interface Profile {
   updated_at?: Date
 }
 
+export type AnnualHours = Record<number, number>;
+export type PlaytimeChange =
+  | { kind: 'play' | 'correct'; total: number }
+  | { kind: 'allocate'; year: number; hours: number; previous: number };
+
 export interface Videogame {
+  annualHours?: AnnualHours
   id?: string
   name?: string
   description?: string
@@ -50,6 +56,14 @@ export class HallOfFameFullError extends Error {
 export interface EdgeFunctionResponse<T> {
   data: T | null
   error: Error | null
+}
+
+export interface AnnualTierListRecord {
+  readonly id?: string
+  readonly year: number
+  readonly title: string
+  readonly tiers: unknown
+  readonly updated_at?: string
 }
 
 @Injectable({
@@ -655,24 +669,37 @@ export class SupabaseService {
     this._syncAfterUpdate(gameId, { currently_playing: currentlyPlaying });
   }
 
-  /**
-   * Update the hours played for a specific game
-   * @param gameId The ID of the game to update
-   * @param hoursPlayed The new hours played value
-   */
-  public async updateGameHoursPlayed(gameId: string, hoursPlayed: number): Promise<void> {
-    const session = await this.getSession();
-    if (!session) throw new Error('No hay sesión activa');
-
-    const { error } = await this._supabaseClient
-      .from('user_game_library')
-      .update({ hours_played: hoursPlayed })
-      .eq('user_id', session.user.id)
-      .eq('game_id', gameId);
-
+  public async getAnnualHours(gameId?: string): Promise<Record<string, AnnualHours>> {
+    const { data, error } = await this._supabaseClient.rpc('playtime_by_year', { p_game: gameId ?? null });
     if (error) throw error;
+    return data ?? {};
+  }
 
-    this._syncAfterUpdate(gameId, { hours_played: hoursPlayed });
+  public async updateGameHoursPlayed(
+    gameId: string, previousTotal: number, change: PlaytimeChange
+  ): Promise<AnnualHours> {
+    const allocation = change.kind === 'allocate';
+    const { data, error } = await this._supabaseClient.rpc('save_playtime', {
+      p_game: String(gameId),
+      p_kind: change.kind,
+      p_hours: allocation ? change.hours : change.total,
+      p_expected_total: previousTotal,
+      p_year: allocation ? change.year : null,
+      p_expected_year: allocation ? change.previous : null
+    });
+
+    if (error) {
+      switch (error.message) {
+        case 'stale_playtime': throw new Error('Las horas han cambiado. Recarga la página antes de editar.');
+        case 'playtime_exceeds_total': throw new Error('Las horas por año superan el total. Ajusta primero el reparto anual.');
+        case 'playtime_precision': throw new Error('La base de datos no admite esa precisión de horas.');
+        default: throw new Error('No se pudieron guardar las horas. Comprueba la conexión y la migración del historial.');
+      }
+    }
+    this._syncAfterUpdate(gameId, {
+      hours_played: allocation ? previousTotal : change.total, annualHours: data
+    });
+    return data;
   }
 
   /**
@@ -1177,5 +1204,60 @@ export class SupabaseService {
     if (!data) return [];
 
     return data.map(item => this._mapLibraryEntry(item));
+  }
+
+  public async getAnnualTierLists(): Promise<AnnualTierListRecord[]> {
+    const session = await this.getSession();
+    if (!session) return [];
+
+    const effectiveUserId = await this._getEffectiveUserId(session);
+    const { data, error } = await this._supabaseClient
+      .from('user_tier_lists')
+      .select('id, year, title, tiers, updated_at')
+      .eq('user_id', effectiveUserId)
+      .order('year', { ascending: false });
+
+    if (error) throw error;
+    return (data ?? []) as AnnualTierListRecord[];
+  }
+
+  public async upsertAnnualTierList(payload: {
+    readonly year: number;
+    readonly title: string;
+    readonly tiers: unknown;
+  }): Promise<AnnualTierListRecord> {
+    const session = await this.getSession();
+    if (!session) throw new Error('No hay sesión activa');
+
+    const { data, error } = await this._supabaseClient
+      .from('user_tier_lists')
+      .upsert(
+        {
+          user_id: session.user.id,
+          year: payload.year,
+          title: payload.title,
+          tiers: payload.tiers,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'user_id,year' }
+      )
+      .select('id, year, title, tiers, updated_at')
+      .single();
+
+    if (error) throw error;
+    return data as AnnualTierListRecord;
+  }
+
+  public async deleteAnnualTierList(year: number): Promise<void> {
+    const session = await this.getSession();
+    if (!session) throw new Error('No hay sesión activa');
+
+    const { error } = await this._supabaseClient
+      .from('user_tier_lists')
+      .delete()
+      .eq('user_id', session.user.id)
+      .eq('year', year);
+
+    if (error) throw error;
   }
 }

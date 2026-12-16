@@ -410,6 +410,17 @@
                     (click)="adjustTempHours(5)">+5h</button>
             </div>
         </div>
+        @if (tempHours() > (game.hours_played || 0)) {
+        <label>
+            <input type="checkbox" [ngModel]="correctTotal()" (ngModelChange)="correctTotal.set($event)">
+            Corregir el total sin sumar horas este año
+        </label>
+        @if (!correctTotal()) {
+        <small>Se registrarán {{ formatHours(tempHours() - (game.hours_played || 0)) }} de juego hoy.</small>
+        }
+        } @else if (tempHours() < (game.hours_played || 0)) {
+        <small>Solo se corregirá el total. Puedes ajustar el reparto anual en la ficha.</small>
+        }
         <div class="editor-row">
             <input type="number" inputmode="decimal" [id]="'hours-' + game.id" min="0" step="0.5"
                 [ngModel]="tempHours()" (ngModelChange)="updateTempHours($event)"

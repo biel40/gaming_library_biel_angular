@@ -1,4 +1,13 @@
-<div class="card" [routerLink]="!selectMode ? ['/game', gameId()] : null" [class.select-mode]="selectMode" [class.platinum-target]="isPlatinumTarget()" [class.hall-of-fame]="isHallOfFame()" [class.light-theme]="theme === 'light'">
+<div class="card"
+  [routerLink]="!selectMode && !tierMode() ? ['/game', gameId()] : null"
+  [class.select-mode]="selectMode"
+  [class.tier-card]="tierMode()"
+  [class.tier-compact]="isTierCompact()"
+  [class.tier-goty]="!!gotyBadge()"
+  [class.platinum-target]="isPlatinumTarget()"
+  [class.hall-of-fame]="isHallOfFame()"
+  [class.light-theme]="theme === 'light'">
+    @if (!tierMode()) {
     <button type="button" class="favorite-button" (click)="toggleFavorite($event)" [title]="favoriteTitle()"
       [disabled]="isReadOnly" [class.disabled]="isReadOnly">
       <span class="material-icons">{{favoriteIcon()}}</span>
@@ -16,16 +25,35 @@
       <span class="material-icons">workspace_premium</span>
     </button>
     }
+    } @else {
+    @if (rankNumber() !== null) {
+    <div class="tier-rank-pill" [class.is-first]="rankNumber() === 1" [attr.aria-label]="'Posición ' + rankNumber()">
+      #{{ rankNumber() }}
+    </div>
+    }
+    @if (gameScore() && gameScore()! > 0) {
+    <div class="tier-score-pill" [title]="'Valoración: ' + gameScore() + '/10'">
+      <span class="material-icons">star</span>
+      <span>{{ gameScore() }}</span>
+    </div>
+    }
+    }
 
-    @if (isHallOfFame() || isPlatinumTarget()) {
+    @if (gotyBadge() || isHallOfFame() || isPlatinumTarget()) {
     <div class="card-badges">
+      @if (gotyBadge()) {
+      <div class="goty-badge">
+        <span class="material-icons">emoji_events</span>
+        <span class="badge-text">{{ gotyBadge() }}</span>
+      </div>
+      }
       @if (isHallOfFame()) {
       <div class="hall-of-fame-badge">
         <span class="material-icons">workspace_premium</span>
         <span class="badge-text">Hall de la Fama</span>
       </div>
       }
-      @if (isPlatinumTarget()) {
+      @if (isPlatinumTarget() && !isTierCompact()) {
       <div class="platinum-target-badge">
         <span class="material-icons">flag</span>
         <span class="badge-text">Objetivo Platino</span>
@@ -38,17 +66,26 @@
 
     <div class="card-body">
       <h2 class="card-title">{{ gameName() }}</h2>
+      @if (!isTierCompact()) {
       <p class="card-description">{{ gameDescription() }}</p>
+      }
 
       <div class="card-info">
+        @if (isTierCompact()) {
+        <p class="card-compact-meta">{{ gameGenre() || 'Sin género' }}</p>
+        <p class="card-compact-platform">{{ gamePlatform() || 'Multiplataforma' }}</p>
+        } @else {
         <p class="card-genre">Género: {{ gameGenre() }}</p>
         <p class="card-platform">Plataforma: {{ gamePlatform() }}</p>
         <p class="card-release-date">Fecha de lanzamiento: {{ gameReleaseDate() | date: 'dd/MM/yyyy' }}</p>
+        }
       </div>
 
+      @if (!tierMode()) {
       <button type="button" [routerLink]="!selectMode ? ['/game', gameId()] : null" class="btn" [class.disabled]="selectMode" [attr.disabled]="selectMode ? true : null"
         [attr.title]="selectMode ? 'Modo selección activo - haz clic en la tarjeta para seleccionar' : 'Ver detalles completos del juego'">
         Ver Detalles
       </button>
+      }
     </div>
 </div>

@@ -1252,15 +1252,47 @@ textarea:disabled {
   }
 
   .hours-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
     .hours-value {
       font-weight: 600;
       color: #ffd700;
       font-size: 1.1rem;
     }
 
+    .hours-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+
+      span {
+        background: rgba(200, 150, 10, 0.13);
+        padding: 0.25rem 0.5rem;
+        border-radius: 6px;
+      }
+    }
+
     .hours-edit-container {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
+
+      select {
+        width: 100%;
+        padding: 0.5rem;
+        background: #191d2c;
+        color: white;
+        border: 1px solid #847745;
+        border-radius: 6px;
+
+        :host-context(.light-theme) & {
+          color: #14192b;
+          background: white;
+        }
+      }
       gap: 0.75rem;
 
       .hours-input {

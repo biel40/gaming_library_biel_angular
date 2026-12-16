@@ -8,6 +8,27 @@
     @media (max-width: 480px) {
         max-width: 300px;
     }
+
+    &.tier-mode {
+        max-width: 236px;
+        width: 236px;
+        flex-shrink: 0;
+
+        @media (max-width: 767px) {
+            max-width: 204px;
+            width: 204px;
+        }
+    }
+
+    &.tier-compact {
+        max-width: 176px;
+        width: 176px;
+
+        @media (max-width: 767px) {
+            max-width: 146px;
+            width: 146px;
+        }
+    }
 }
 
 @keyframes shineEffect {
@@ -824,11 +845,275 @@
 @media (prefers-reduced-motion: reduce) {
     .card.hall-of-fame,
     .card.hall-of-fame::after,
-    .card .hall-of-fame-badge::after {
+    .card .hall-of-fame-badge::after,
+    .card.tier-goty,
+    .card .goty-badge::after {
         animation: none;
     }
 
     .card.hall-of-fame {
         box-shadow: 0 0 24px rgba(255, 215, 0, 0.5);
+    }
+}
+
+// ─── Tier List card variants ──────────────────────────────────────────────────
+.card.tier-card {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+    height: 360px;
+    border-radius: 16px;
+    margin: 0;
+
+    @media (max-width: 767px) {
+        max-width: 100%;
+        height: 320px;
+    }
+
+    .card-img {
+        height: 138px;
+
+        @media (max-width: 767px) {
+            height: 120px;
+        }
+    }
+
+    .card-body {
+        padding: 13px 14px 14px;
+
+        .card-title {
+            font-size: 1.05rem;
+            margin-bottom: 7px;
+            max-width: 100%;
+
+            @media (max-width: 767px) {
+                font-size: 0.96rem;
+                margin-bottom: 6px;
+            }
+        }
+
+        .card-description {
+            font-size: 0.8rem;
+            line-height: 1.4;
+            height: 3.35rem;
+            margin-bottom: 10px;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
+
+            @media (max-width: 767px) {
+                height: 2.3rem;
+                -webkit-line-clamp: 2;
+                line-clamp: 2;
+                margin-bottom: 8px;
+            }
+        }
+
+        .card-info {
+            margin-top: auto;
+            margin-bottom: 0;
+
+            .card-genre,
+            .card-platform,
+            .card-release-date {
+                font-size: 0.76rem;
+                margin-bottom: 4px;
+            }
+        }
+    }
+
+    .goty-badge {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #fff6c2 0%, #ffd700 45%, #ff8c00 100%);
+        color: #2b1800;
+        padding: 4px 9px 4px 7px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 0 2px 14px rgba(255, 200, 0, 0.7);
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.85) 50%, transparent 75%);
+            transform: translateX(-120%);
+            animation: hallOfFameSweep 3s ease-in-out infinite;
+        }
+
+        .material-icons {
+            font-size: 13px;
+        }
+    }
+
+    .tier-rank-pill {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 10;
+        min-width: 28px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: rgba(12, 16, 28, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(8px);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+
+        &.is-first {
+            background: linear-gradient(135deg, #ffd700, #ff9f1c);
+            border-color: rgba(255, 246, 194, 0.8);
+            color: #2b1800;
+            box-shadow: 0 0 14px rgba(255, 200, 0, 0.6);
+        }
+    }
+
+    .tier-score-pill {
+        position: absolute;
+        top: 106px;
+        right: 8px;
+        z-index: 10;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: rgba(12, 16, 28, 0.82);
+        border: 1px solid rgba(255, 215, 0, 0.4);
+        backdrop-filter: blur(6px);
+        color: #ffd700;
+        font-size: 0.72rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+
+        .material-icons {
+            font-size: 13px;
+        }
+
+        @media (max-width: 767px) {
+            top: 90px;
+        }
+    }
+
+    &.tier-goty:not(.hall-of-fame) {
+        border: 2px solid transparent;
+        background:
+            linear-gradient(#14141e, #14141e) padding-box,
+            conic-gradient(
+                from var(--hall-of-fame-angle),
+                #ffd700,
+                #fff6c2,
+                #ff9f1c,
+                #ffd700
+            ) border-box;
+        animation: hallOfFameBorderSpin 6s linear infinite;
+        box-shadow:
+            0 10px 26px rgba(0, 0, 0, 0.45),
+            0 0 26px rgba(255, 205, 0, 0.4);
+
+        &.light-theme {
+            background:
+                linear-gradient(#fffdf5, #fffdf5) padding-box,
+                conic-gradient(
+                    from var(--hall-of-fame-angle),
+                    #e6b800,
+                    #fff1a8,
+                    #e08600,
+                    #e6b800
+                ) border-box;
+            box-shadow:
+                0 10px 24px rgba(0, 0, 0, 0.12),
+                0 0 20px rgba(200, 150, 10, 0.25);
+        }
+    }
+
+    &.tier-compact {
+        height: 226px;
+        border-radius: 14px;
+
+        @media (max-width: 767px) {
+            height: 196px;
+        }
+
+        .card-img {
+            height: 126px;
+
+            @media (max-width: 767px) {
+                height: 106px;
+            }
+        }
+
+        .tier-score-pill {
+            top: 96px;
+
+            @media (max-width: 767px) {
+                top: 78px;
+            }
+        }
+
+        .card-body {
+            padding: 10px 11px 11px;
+
+            .card-title {
+                font-size: 0.9rem;
+                margin-bottom: 5px;
+                white-space: nowrap;
+
+                @media (max-width: 767px) {
+                    font-size: 0.82rem;
+                }
+            }
+
+            .card-compact-meta {
+                font-size: 0.72rem;
+                font-weight: 600;
+                color: rgba(255, 255, 255, 0.8);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                margin-bottom: 2px;
+            }
+
+            .card-compact-platform {
+                font-size: 0.68rem;
+                color: rgba(255, 255, 255, 0.56);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+        }
+
+        .hall-of-fame-badge {
+            padding: 3px 6px;
+            font-size: 0.64rem;
+
+            .material-icons {
+                font-size: 12px;
+            }
+        }
+
+        &.light-theme {
+            .card-body {
+                .card-compact-meta {
+                    color: rgba(26, 26, 46, 0.75);
+                }
+
+                .card-compact-platform {
+                    color: rgba(26, 26, 46, 0.52);
+                }
+            }
+        }
     }
 }

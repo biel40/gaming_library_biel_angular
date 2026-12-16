@@ -21,6 +21,12 @@ export const routes: Routes = [
     { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },
     { path: 'platinum-trophies', component: PlatinumTrophiesComponent, canActivate: [authGuard] },
     { path: 'currently-playing', component: CurrentlyPlayingComponent, canActivate: [authGuard] },
+    {
+        path: 'tier-lists',
+        canActivate: [authGuard],
+        loadComponent: () =>
+            import('./views/tier-lists/tier-lists.component').then((m) => m.TierListsComponent),
+    },
     { path: 'users', component: UserListComponent, canActivate: [authGuard] },
     { path: 'user/:id', component: UserLibraryComponent, canActivate: [authGuard] },
     {

@@ -12,6 +12,28 @@ describe('SupabaseService (critical local behavior)', () => {
     (createClient as unknown as any).mockReset();
   });
 
+  it('allocates existing hours without changing the lifetime total', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { 2026: 30 }, error: null });
+    vi.mocked(createClient).mockReturnValue({ auth: { onAuthStateChange: vi.fn() }, rpc } as any);
+    const service = new SupabaseService();
+    (service as any)._videogames.set([{ id: 'g1', hours_played: 100 }]);
+    await service.updateGameHoursPlayed('g1', 100, { kind: 'allocate', year: 2026, hours: 30, previous: 5 });
+    expect(rpc).toHaveBeenCalledWith('save_playtime', {
+      p_game: 'g1', p_kind: 'allocate', p_expected_total: 100, p_hours: 30, p_year: 2026, p_expected_year: 5
+    });
+    expect((service as any)._videogames()[0]).toMatchObject({ hours_played: 100, annualHours: { 2026: 30 } });
+  });
+
+  it('keeps hours unchanged locally after a concurrent edit', async () => {
+    const rpc = vi.fn().mockResolvedValue({ error: { message: 'stale_playtime' } });
+    vi.mocked(createClient).mockReturnValue({ auth: { onAuthStateChange: vi.fn() }, rpc } as any);
+    const service = new SupabaseService();
+    (service as any)._videogames.set([{ id: 'g1', hours_played: 100 }]);
+    await expect(service.updateGameHoursPlayed('g1', 100, { kind: 'play', total: 102 }))
+      .rejects.toThrow('Recarga');
+    expect((service as any)._videogames()[0].hours_played).toBe(100);
+  });
+
   it('getSession clears invalid session on auth error', async () => {
     const auth = {
       getSession: vi.fn().mockResolvedValue({

@@ -416,6 +416,29 @@
   }
 }
 
+.mobile-menu-item--tier-lists {
+  &::before {
+    background: linear-gradient(105deg, transparent 25%, rgba(168, 85, 247, 0.16), transparent 70%);
+  }
+
+  > .material-icons:first-child {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.22), rgba(168, 85, 247, 0.22));
+    color: #ffd700;
+  }
+
+  &:hover {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(168, 85, 247, 0.12));
+    border-color: rgba(255, 215, 0, 0.48);
+
+    > .material-icons:first-child {
+      background: linear-gradient(135deg, #ffd700, #a855f7);
+      color: #fff;
+    }
+
+    .menu-item-arrow { color: #ffd700; }
+  }
+}
+
 .mobile-menu-item--zombies {
   min-height: 76px;
   margin-top: 0.25rem;

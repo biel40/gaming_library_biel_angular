@@ -61,6 +61,7 @@ export class CurrentlyPlayingComponent implements OnInit, OnDestroy {
   private _error = signal<string | null>(null);
   private _isReadOnlyUser = signal<boolean>(false);
   private _editingHours = signal<string | null>(null);
+  readonly correctTotal = signal(false);
   private _tempHours = signal<number>(0);
   private _searchTerm = signal<string>('');
   private _activeGenre = signal<string>('Todos');
@@ -360,6 +361,7 @@ export class CurrentlyPlayingComponent implements OnInit, OnDestroy {
 
     this._editingHours.set(gameId);
     this._tempHours.set(currentHours);
+    this.correctTotal.set(false);
   }
 
   public cancelEditingHours(): void {
@@ -386,7 +388,7 @@ export class CurrentlyPlayingComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const saved = await this.persistHours(game, newHours);
+    const saved = await this.persistHours(game, newHours, this.correctTotal());
     if (saved) {
       this._notificationService.success(`Horas actualizadas para ${game.name}`);
       this.triggerSavedFlash(game.id);
@@ -591,21 +593,24 @@ export class CurrentlyPlayingComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async persistHours(game: Videogame, newHours: number): Promise<boolean> {
+  private async persistHours(game: Videogame, newHours: number, correction = false): Promise<boolean> {
     if (!game.id) return false;
 
     const gameId = game.id;
     this._savingGameIds.update(ids => new Set(ids).add(gameId));
 
     try {
-      await this._supabaseService.updateGameHoursPlayed(gameId, newHours);
+      const previous = game.hours_played ?? 0;
+      await this._supabaseService.updateGameHoursPlayed(gameId, previous, {
+        kind: correction || newHours < previous ? 'correct' : 'play', total: newHours
+      });
       this._currentlyPlayingGames.update(games => games.map(currentGame =>
         currentGame.id === gameId ? { ...currentGame, hours_played: newHours } : currentGame
       ));
       return true;
     } catch (error: unknown) {
       console.error('Error updating hours played:', error);
-      this._notificationService.error('Error al actualizar las horas jugadas');
+      this._notificationService.error(error instanceof Error ? error.message : 'Error al actualizar las horas jugadas');
       return false;
     } finally {
       this._savingGameIds.update(ids => {

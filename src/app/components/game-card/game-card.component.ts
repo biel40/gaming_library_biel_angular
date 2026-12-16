@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, signal, computed, inject } from "@angular/core";
+import { Component, Input, Output, EventEmitter, signal, computed, inject, input } from "@angular/core";
 import { Videogame, SupabaseService, HallOfFameFullError, HALL_OF_FAME_MAX } from "../../services/supabase/supabase.service";
 import { NotificationService } from "../../services/notification/notification.service";
 import { CommonModule } from "@angular/common";
@@ -9,6 +9,10 @@ import { RouterModule } from "@angular/router";
   templateUrl: './game-card.component.html',
   styleUrls: ['./game-card.component.scss'],
   standalone: true,
+  host: {
+    '[class.tier-mode]': 'tierMode()',
+    '[class.tier-compact]': 'tierMode() && cardDensity() === "compact"'
+  },
   imports: [
     CommonModule,
     RouterModule
@@ -25,7 +29,16 @@ export class GameCardComponent {
   @Input() isReadOnly: boolean = false;
   @Input() theme: 'dark' | 'light' = 'dark';
 
+  public readonly tierMode = input<boolean>(false);
+  public readonly cardDensity = input<'full' | 'compact'>('full');
+  public readonly gotyBadge = input<string | null>(null);
+  public readonly rankNumber = input<number | null>(null);
+
   @Output() platinumTargetChanged = new EventEmitter<Videogame>();
+
+  public readonly isFavorite = computed(() => Boolean(this._game()?.favorite));
+  public readonly gameScore = computed(() => this._game()?.score ?? null);
+  public readonly isTierCompact = computed(() => this.tierMode() && this.cardDensity() === 'compact');
 
   readonly favoriteIcon = computed(() => this._game()?.favorite ? 'star' : 'star_border');
   readonly favoriteTitle = computed(() => this._game()?.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos');

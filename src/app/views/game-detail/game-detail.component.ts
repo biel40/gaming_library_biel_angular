@@ -29,6 +29,18 @@ export class GameDetailComponent implements OnInit, OnDestroy {
   private _isEditingReview = signal<boolean>(false);
   private _isReadOnlyUser = signal<boolean>(false);
   private _hoursPlayed: WritableSignal<number> = signal<number>(0);
+  readonly currentYear = Number(new Intl.DateTimeFormat('es', {
+    year: 'numeric', timeZone: 'Europe/Madrid'
+  }).format(new Date()));
+  readonly years = Array.from({ length: this.currentYear - 1969 }, (_, i) => this.currentYear - i);
+  readonly editYear = signal(this.currentYear);
+  readonly hoursMode = signal<'play' | 'correct' | 'allocate'>('play');
+  readonly savingHours = signal(false);
+  readonly unassignedHours = computed(() => {
+    const game = this._game();
+    const assigned = Object.values(game?.annualHours ?? {}).reduce((sum, hours) => sum + hours, 0);
+    return Math.round(((game?.hours_played ?? 0) - assigned) * 100) / 100;
+  });
   private _isEditingHours = signal<boolean>(false);
 
   // Details editing
@@ -125,6 +137,15 @@ export class GameDetailComponent implements OnInit, OnDestroy {
     try {
       const game = await this.supabaseService.getVideogameDetails(gameId);
 
+      this._isEditingHours.set(false);
+      if (game && !(await this.supabaseService.isReadOnlyUser())) {
+        try {
+          const history = await this.supabaseService.getAnnualHours(gameId);
+          game.annualHours = history[gameId] ?? {};
+        } catch {
+          this.notificationService.error('Historial no disponible. Comprueba la migración de horas en Supabase.');
+        }
+      }
       this._game.set(game);
 
       if (game) {
@@ -532,7 +553,15 @@ export class GameDetailComponent implements OnInit, OnDestroy {
    */
   public startEditingHours(): void {
     if (this._isReadOnlyUser()) return;
+    this.setHoursMode('play', this.currentYear);
     this._isEditingHours.set(true);
+  }
+
+  public setHoursMode(mode: 'play' | 'correct' | 'allocate', year = this.editYear()): void {
+    this.hoursMode.set(mode);
+    this.editYear.set(year);
+    const game = this._game();
+    this._hoursPlayed.set(mode === 'allocate' ? game?.annualHours?.[year] ?? 0 : game?.hours_played ?? 0);
   }
 
   /**
@@ -555,28 +584,36 @@ export class GameDetailComponent implements OnInit, OnDestroy {
     const currentGame = this._game();
     const newHours = this._hoursPlayed();
 
-    if (!currentGame || !currentGame.id) return;
+    if (!currentGame?.id || this.savingHours()) return;
 
-    if (newHours < 0) {
-      this.notificationService.error('Las horas no pueden ser negativas');
+    const total = currentGame.hours_played ?? 0;
+    const mode = this.hoursMode();
+    const year = this.editYear();
+    const previous = currentGame.annualHours?.[year] ?? 0;
+    if (!Number.isFinite(newHours) || newHours < 0) {
+      this.notificationService.error('Introduce un número de horas válido.');
+      return;
+    }
+    if (mode === 'play' && newHours < total) {
+      this.notificationService.error('Selecciona «Corregir total» para reducir las horas.');
       return;
     }
 
+    this.savingHours.set(true);
     try {
-      await this.supabaseService.updateGameHoursPlayed(currentGame.id, newHours);
-
-      // Update local state
-      this._game.set({
-        ...currentGame,
-        hours_played: newHours
-      });
-
+      const annualHours = await this.supabaseService.updateGameHoursPlayed(currentGame.id, total,
+        mode === 'allocate' ? { kind: mode, year, hours: newHours, previous } : { kind: mode, total: newHours }
+      );
+      if (this._game()?.id !== currentGame.id) return;
+      this._game.update(game => ({
+        ...game, annualHours, hours_played: mode === 'allocate' ? total : newHours
+      }));
       this.notificationService.success('Horas actualizadas correctamente');
       this._isEditingHours.set(false);
-
     } catch (err) {
-      console.error('Error updating hours played:', err);
-      this.notificationService.error('Error al actualizar las horas jugadas');
+      this.notificationService.error(err instanceof Error ? err.message : 'Error al actualizar las horas jugadas');
+    } finally {
+      this.savingHours.set(false);
     }
   }
 
@@ -665,16 +702,4 @@ export class GameDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Format hours for display
-   */
-  public formatHours(hours: number): string {
-    if (hours < 1) {
-      return '< 1h';
-    } else if (hours === 1) {
-      return '1 hora';
-    } else {
-      return `${hours} horas`;
-    }
-  }
 }

@@ -64,6 +64,16 @@
                     <span class="material-icons menu-item-arrow">chevron_right</span>
                 </button>
             </li>
+            <li>
+                <button class="mobile-menu-item mobile-menu-item--tier-lists" (click)="navigateAndCloseMenu('/tier-lists')">
+                    <span class="material-icons">military_tech</span>
+                    <span class="menu-item-copy">
+                        <strong>Tier Lists anuales</strong>
+                        <small>Rankea tus juegos por año</small>
+                    </span>
+                    <span class="material-icons menu-item-arrow">chevron_right</span>
+                </button>
+            </li>
             @if (!isReadOnly()) {
             <li>
                 <button class="mobile-menu-item mobile-menu-item--add" (click)="navigateAndCloseMenu('/add-game')">

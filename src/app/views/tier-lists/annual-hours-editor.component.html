@@ -1,0 +1,117 @@
+<dialog #dialog aria-labelledby="hours-title" (cancel)="$event.preventDefault(); close()" (click)="onDialogClick($event)">
+  <div class="dialog-shell">
+    <div class="sheet-handle" aria-hidden="true"></div>
+
+    <header class="editor-header">
+      <div class="header-top">
+        <div class="header-copy">
+          <span class="editor-kicker">
+            Horas anuales · {{ year() }} · {{ visible().length }}
+            {{ visible().length === 1 ? 'juego' : 'juegos' }}
+          </span>
+          <h2 id="hours-title">Repartir horas · {{ year() }}</h2>
+          <p class="subtitle">Indica cuántas horas del total corresponden a {{ year() }}. El máximo excluye las de otros años.</p>
+        </div>
+        <button type="button" class="close-modal-btn" aria-label="Cerrar" [disabled]="saving()" (click)="close()">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+
+      <div class="search-wrap">
+        <span class="material-icons search-icon" aria-hidden="true">search</span>
+        <input type="text" class="search-input" placeholder="Buscar por juego o plataforma…"
+          aria-label="Buscar por juego o plataforma"
+          [disabled]="saving()" [ngModel]="search()" (ngModelChange)="search.set($event)">
+        @if (search()) {
+        <button type="button" class="clear-search-btn" [disabled]="saving()" (click)="search.set('')"
+          aria-label="Limpiar búsqueda">
+          <span class="material-icons">close</span>
+        </button>
+        }
+      </div>
+
+      <div class="toolbar">
+        <label class="filter-pill" [class.active]="pendingOnly()">
+          <input type="checkbox" class="sr-only" [disabled]="saving()" [ngModel]="pendingOnly()"
+            (ngModelChange)="pendingOnly.set($event)">
+          <span class="material-icons" aria-hidden="true">{{ pendingOnly() ? 'check_circle' : 'schedule' }}</span>
+          <span>Con horas sin repartir</span>
+        </label>
+
+        <button type="button" class="fill-all-btn" [disabled]="saving() || !fillable().length" (click)="fillVisible()"
+          title="Respeta los valores que ya has editado">
+          <span class="material-icons" aria-hidden="true">done_all</span>
+          <span>Asignar máximo a {{ fillable().length }} {{ fillable().length === 1 ? 'juego' : 'juegos' }}</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="rows-list">
+      @for (row of visible(); track row.id) {
+      <article class="game-row" [class.changed]="row.changed" [class.invalid]="row.invalid || errors().has(row.id)">
+        <img class="game-thumb" [src]="row.game.image_url" alt="" loading="lazy">
+        <div class="info">
+          <strong class="game-name">{{ row.game.name }}</strong>
+          <small class="game-meta">
+            <span>{{ row.game.platform }}</span>
+            <span class="meta-dot" aria-hidden="true">·</span>
+            <span>{{ row.total }} h totales</span>
+            <span class="meta-dot" aria-hidden="true">·</span>
+            <span class="meta-max">Máx. {{ row.max }} h</span>
+          </small>
+        </div>
+        <div class="amount">
+          <div class="hours-input-wrap" [class.is-invalid]="row.invalid">
+            <input type="number" inputmode="decimal" min="0" [max]="row.max" step="any"
+              [attr.aria-label]="row.game.name + ', horas de ' + year()" [attr.aria-invalid]="row.invalid"
+              [disabled]="saving()" [ngModel]="row.value" (ngModelChange)="edit(row.id, $event)">
+            <span class="hours-unit" aria-hidden="true">h</span>
+          </div>
+          <button type="button" class="row-action-btn" [class.is-undo]="row.changed" [disabled]="saving()"
+            [attr.aria-label]="(row.changed ? 'Deshacer ' : 'Asignar máximo a ') + row.game.name"
+            (click)="edit(row.id, row.changed ? row.previous : row.max)">
+            {{ row.changed ? 'Deshacer' : 'Máx.' }}
+          </button>
+        </div>
+        @if (row.invalid || errors().has(row.id)) {
+        <small class="error">
+          <span class="material-icons" aria-hidden="true">error_outline</span>
+          <span>{{ row.invalid ? 'Introduce un valor entre 0 y ' + row.max + ' h.' : errors().get(row.id) }}</span>
+        </small>
+        }
+      </article>
+      } @empty {
+      <div class="empty-state">
+        <span class="material-icons" aria-hidden="true">hourglass_empty</span>
+        <p>No hay juegos con horas disponibles para estos filtros.</p>
+      </div>
+      }
+    </section>
+
+    <footer class="editor-footer">
+      <div class="footer-status" aria-live="polite">
+        @if (saving()) {
+          <span class="status-dot status-dot--saving" aria-hidden="true"></span>
+          <span>Guardando {{ processed() }} de {{ changes().length }}…</span>
+        } @else if (invalid()) {
+          <button type="button" class="fix-filter-btn" (click)="search.set(''); pendingOnly.set(false)">
+            <span class="material-icons" aria-hidden="true">warning_amber</span>
+            <span>Ver todos para corregir valores</span>
+          </button>
+        } @else if (errors().size) {
+          <span class="status-dot status-dot--error" aria-hidden="true"></span>
+          <span>{{ errors().size }} sin guardar. Revisa los avisos.</span>
+        } @else if (changes().length) {
+          <span class="status-dot status-dot--pending" aria-hidden="true"></span>
+          <span>{{ changes().length }} {{ changes().length === 1 ? 'cambio pendiente' : 'cambios pendientes' }}</span>
+        } @else {
+          <span class="status-muted">0 cambios pendientes</span>
+        }
+      </div>
+      <button class="save-btn" type="button" [disabled]="saving() || invalid() || !changes().length" (click)="save()">
+        <span class="material-icons" aria-hidden="true">save</span>
+        <span>Guardar cambios</span>
+      </button>
+    </footer>
+  </div>
+</dialog>

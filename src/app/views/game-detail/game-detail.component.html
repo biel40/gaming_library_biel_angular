@@ -237,20 +237,45 @@
             }
 
             <div class="detail-item hours-detail">
-              <span class="detail-label">Horas jugadas:</span>
-              @if (!isEditingHours()) {
-              <span class="detail-value hours-value">
-                {{ formatHours(game()?.hours_played || 0) }}
-              </span>
-              } @else {
+              <span class="detail-label">Horas jugadas</span>
+              <span class="detail-value hours-value">{{ game()?.hours_played || 0 }} h en total</span>
+              @if (game()?.annualHours; as history) {
+              <div class="hours-breakdown">
+                @for (entry of history | keyvalue; track entry.key) {
+                <span>{{ entry.key }} · {{ entry.value }} h</span>
+                }
+                @if (unassignedHours() > 0) {
+                <span>{{ unassignedHours() }} h sin año asignado</span>
+                }
+              </div>
+              }
+              @if (isEditingHours()) {
               <div class="hours-edit-container">
-                <input type="number" min="0" step="0.5" [ngModel]="hoursPlayed()"
-                  (ngModelChange)="updateHoursValue($event)" class="hours-input" placeholder="0">
+                <select aria-label="Tipo de registro" [ngModel]="hoursMode()" (ngModelChange)="setHoursMode($event)">
+                  <option value="play">Actualizar total tras jugar</option>
+                  <option value="correct">Corregir total</option>
+                  <option value="allocate" [disabled]="!game()?.annualHours">Repartir horas por año</option>
+                </select>
+                @if (hoursMode() === 'allocate') {
+                <select aria-label="Año de juego" [ngModel]="editYear()" (ngModelChange)="setHoursMode('allocate', $event)">
+                  @for (year of years; track year) {
+                  <option [ngValue]="year">{{ year }}</option>
+                  }
+                </select>
+                <small>Horas de {{ editYear() }} incluidas en el total. Máximo {{ (unassignedHours() + (game()?.annualHours?.[editYear()] ?? 0)) | number:'1.0-2' }} h.</small>
+                } @else if (hoursMode() === 'play') {
+                <small>Introduce el nuevo total. El aumento se registrará en {{ currentYear }}.</small>
+                } @else {
+                <small>El reparto por año se conservará.</small>
+                }
                 <div class="hours-actions">
-                  <button class="save-btn" (click)="saveHours()" title="Guardar horas">
+                  <input type="number" min="0" step="0.1" [ngModel]="hoursPlayed()"
+                    [attr.aria-label]="hoursMode() === 'allocate' ? 'Horas en ' + editYear() : 'Horas totales'"
+                    (ngModelChange)="updateHoursValue($event)" class="hours-input" placeholder="0">
+                  <button class="save-btn" [disabled]="savingHours()" (click)="saveHours()" title="Guardar horas">
                     <span class="material-icons">check</span>
                   </button>
-                  <button class="cancel-btn" (click)="cancelEditingHours()" title="Cancelar">
+                  <button class="cancel-btn" [disabled]="savingHours()" (click)="cancelEditingHours()" title="Cancelar">
                     <span class="material-icons">close</span>
                   </button>
                 </div>
