@@ -13,6 +13,7 @@ import {
   reorderGameInTier,
   updateTierLabel
 } from './tier-list.utils';
+import { buildPosterFilename } from './tier-list-poster.util';
 
 const sampleGames: Videogame[] = [
   {
@@ -174,5 +175,10 @@ describe('tier-list.utils', () => {
     expect(text).toContain('[S] Joyas 2026');
     expect(text).toContain('👑 Fire Emblem: Fortune\'s Weave');
     expect(text).toContain('• Metaphor: ReFantazio');
+  });
+
+  it('builds a clean slugged PNG filename for poster exports', () => {
+    const list = createDefaultTierList(2026, 'Tier List - Biel40 - Año 2026!');
+    expect(buildPosterFilename(list)).toBe('tier-list-biel40-ano-2026.png');
   });
 });

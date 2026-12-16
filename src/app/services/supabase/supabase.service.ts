@@ -64,6 +64,28 @@ export interface AnnualTierListRecord {
   readonly title: string
   readonly tiers: unknown
   readonly updated_at?: string
+  readonly is_public?: boolean
+}
+
+export interface PublicTierListPayload {
+  readonly tier_list: AnnualTierListRecord
+  readonly owner: {
+    readonly name?: string | null
+    readonly image_url?: string | null
+  }
+  readonly games: ReadonlyArray<{
+    readonly id: string
+    readonly name?: string
+    readonly description?: string
+    readonly image_url?: string
+    readonly genre?: string
+    readonly platform?: string
+    readonly release_date?: string | null
+    readonly score?: number | null
+    readonly review?: string | null
+    readonly hall_of_fame?: boolean
+    readonly platinum_target?: boolean
+  }>
 }
 
 @Injectable({
@@ -1213,9 +1235,19 @@ export class SupabaseService {
     const effectiveUserId = await this._getEffectiveUserId(session);
     const { data, error } = await this._supabaseClient
       .from('user_tier_lists')
-      .select('id, year, title, tiers, updated_at')
+      .select('id, year, title, tiers, updated_at, is_public')
       .eq('user_id', effectiveUserId)
       .order('year', { ascending: false });
+
+    if (error && this._isMissingColumnError(error, 'is_public')) {
+      const fallback = await this._supabaseClient
+        .from('user_tier_lists')
+        .select('id, year, title, tiers, updated_at')
+        .eq('user_id', effectiveUserId)
+        .order('year', { ascending: false });
+      if (fallback.error) throw fallback.error;
+      return (fallback.data ?? []) as AnnualTierListRecord[];
+    }
 
     if (error) throw error;
     return (data ?? []) as AnnualTierListRecord[];
@@ -1225,27 +1257,75 @@ export class SupabaseService {
     readonly year: number;
     readonly title: string;
     readonly tiers: unknown;
+    readonly is_public?: boolean;
   }): Promise<AnnualTierListRecord> {
+    const session = await this.getSession();
+    if (!session) throw new Error('No hay sesión activa');
+
+    const row: Record<string, unknown> = {
+      user_id: session.user.id,
+      year: payload.year,
+      title: payload.title,
+      tiers: payload.tiers,
+      updated_at: new Date().toISOString()
+    };
+    if (payload.is_public !== undefined) {
+      row['is_public'] = payload.is_public;
+    }
+
+    const { data, error } = await this._supabaseClient
+      .from('user_tier_lists')
+      .upsert(row, { onConflict: 'user_id,year' })
+      .select('id, year, title, tiers, updated_at, is_public')
+      .single();
+
+    if (error && this._isMissingColumnError(error, 'is_public')) {
+      delete row['is_public'];
+      const fallback = await this._supabaseClient
+        .from('user_tier_lists')
+        .upsert(row, { onConflict: 'user_id,year' })
+        .select('id, year, title, tiers, updated_at')
+        .single();
+      if (fallback.error) throw fallback.error;
+      return fallback.data as AnnualTierListRecord;
+    }
+
+    if (error) throw error;
+    return data as AnnualTierListRecord;
+  }
+
+  public async setAnnualTierListPublic(year: number, isPublic: boolean): Promise<AnnualTierListRecord> {
     const session = await this.getSession();
     if (!session) throw new Error('No hay sesión activa');
 
     const { data, error } = await this._supabaseClient
       .from('user_tier_lists')
-      .upsert(
-        {
-          user_id: session.user.id,
-          year: payload.year,
-          title: payload.title,
-          tiers: payload.tiers,
-          updated_at: new Date().toISOString()
-        },
-        { onConflict: 'user_id,year' }
-      )
-      .select('id, year, title, tiers, updated_at')
+      .update({
+        is_public: isPublic,
+        updated_at: new Date().toISOString()
+      })
+      .eq('user_id', session.user.id)
+      .eq('year', year)
+      .select('id, year, title, tiers, updated_at, is_public')
       .single();
 
     if (error) throw error;
     return data as AnnualTierListRecord;
+  }
+
+  public async getPublicTierList(id: string): Promise<PublicTierListPayload | null> {
+    const { data, error } = await this._supabaseClient.rpc('get_public_tier_list', {
+      p_id: id
+    });
+
+    if (error) throw error;
+    return (data as PublicTierListPayload | null) ?? null;
+  }
+
+  private _isMissingColumnError(error: { code?: string; message?: string }, columnName: string): boolean {
+    if (error.code === '42703' || error.code === 'PGRST204') return true;
+    const msg = (error.message ?? '').toLowerCase();
+    return msg.includes(columnName.toLowerCase()) && (msg.includes('does not exist') || msg.includes('schema cache'));
   }
 
   public async deleteAnnualTierList(year: number): Promise<void> {

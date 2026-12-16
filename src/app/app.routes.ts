@@ -27,6 +27,11 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./views/tier-lists/tier-lists.component').then((m) => m.TierListsComponent),
     },
+    {
+        path: 'share/tier-list/:id',
+        loadComponent: () =>
+            import('./views/tier-lists/shared-tier-list.component').then((m) => m.SharedTierListComponent),
+    },
     { path: 'users', component: UserListComponent, canActivate: [authGuard] },
     { path: 'user/:id', component: UserLibraryComponent, canActivate: [authGuard] },
     {

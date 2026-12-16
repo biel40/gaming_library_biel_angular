@@ -1,0 +1,123 @@
+<div class="share-backdrop" [class.light-theme]="isLightTheme()" (click)="close()" role="presentation">
+  <div class="share-sheet" (click)="$event.stopPropagation()" role="dialog" aria-modal="true"
+    aria-label="Compartir Tier List">
+    <div class="sheet-handle" aria-hidden="true"></div>
+
+    <div class="share-header">
+      <div>
+        <span class="share-kicker">Compartir · {{ tierList().year }}</span>
+        <h2>{{ tierList().title }}</h2>
+      </div>
+      <button type="button" class="close-btn" (click)="close()" aria-label="Cerrar">
+        <span class="material-icons">close</span>
+      </button>
+    </div>
+
+    <!-- Opción 1: Enlace público sin login -->
+    <section class="share-card share-card--highlight">
+      <div class="share-card-top">
+        <div class="share-card-icon share-card-icon--gold">
+          <span class="material-icons">link</span>
+        </div>
+        <div class="share-card-copy">
+          <h3>Enlace público interactivo</h3>
+          <p>Tus amigos podrán ver tu Tier List desde el móvil sin iniciar sesión.</p>
+        </div>
+        @if (!isReadOnly()) {
+        <button type="button" class="toggle-switch" role="switch"
+          [attr.aria-checked]="isPublic()"
+          [class.is-on]="isPublic()"
+          [disabled]="togglingPublic()"
+          (click)="togglePublicLink()"
+          [title]="isPublic() ? 'Desactivar enlace público' : 'Activar enlace público'">
+          <span class="toggle-knob"></span>
+        </button>
+        }
+      </div>
+
+      @if (linkMigrationMissing()) {
+      <p class="share-notice">
+        Falta ejecutar <code>2026-12-16_public_tier_list_share.sql</code> en el SQL Editor de Supabase para habilitar los
+        enlaces públicos. Mientras tanto puedes compartir como imagen PNG o texto.
+      </p>
+      }
+
+      @if (isPublic() && shareUrl(); as url) {
+      <div class="url-preview-row">
+        <span class="url-text" [title]="url">{{ url }}</span>
+        <a class="url-open-btn" [href]="url" target="_blank" rel="noopener noreferrer"
+          title="Abrir vista pública" aria-label="Abrir vista pública">
+          <span class="material-icons">open_in_new</span>
+        </a>
+      </div>
+      }
+
+      <div class="share-card-actions">
+        <button type="button" class="action-btn action-btn--primary" [disabled]="togglingPublic()"
+          (click)="shareOrCopyPublicLink()">
+          <span class="material-icons">{{ canNativeShare() ? 'ios_share' : 'content_copy' }}</span>
+          <span>
+            @if (togglingPublic()) {
+            Activando enlace…
+            } @else if (!isPublic()) {
+            Activar y compartir enlace
+            } @else if (canNativeShare()) {
+            Enviar enlace…
+            } @else {
+            Copiar enlace público
+            }
+          </span>
+        </button>
+
+        @if (isPublic() && canNativeShare()) {
+        <button type="button" class="action-btn action-btn--secondary action-btn--icon"
+          (click)="copyPublicLinkOnly()" title="Copiar enlace" aria-label="Copiar enlace">
+          <span class="material-icons">content_copy</span>
+        </button>
+        }
+      </div>
+    </section>
+
+    <!-- Opción 2: Imagen PNG (Póster) -->
+    <section class="share-card">
+      <div class="share-card-top">
+        <div class="share-card-icon share-card-icon--violet">
+          <span class="material-icons">image</span>
+        </div>
+        <div class="share-card-copy">
+          <h3>Imagen PNG (Póster)</h3>
+          <p>Lista para enviar por WhatsApp, Telegram, Discord o Instagram.</p>
+        </div>
+      </div>
+
+      <div class="share-card-actions">
+        @if (canNativeShare()) {
+        <button type="button" class="action-btn action-btn--secondary" [disabled]="exportingImage()"
+          (click)="exportPosterImage(true)">
+          <span class="material-icons">{{ exportingImage() ? 'hourglass_top' : 'send' }}</span>
+          <span>{{ exportingImage() ? 'Generando…' : 'Enviar imagen' }}</span>
+        </button>
+        }
+        <button type="button" class="action-btn action-btn--secondary" [disabled]="exportingImage()"
+          (click)="exportPosterImage(false)">
+          <span class="material-icons">{{ exportingImage() ? 'hourglass_top' : 'download' }}</span>
+          <span>{{ exportingImage() ? 'Generando…' : 'Descargar PNG' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Opción 3: Resumen en texto -->
+    <section class="share-card share-card--compact">
+      <button type="button" class="text-share-row" (click)="copyFormattedText()">
+        <div class="share-card-icon share-card-icon--cyan">
+          <span class="material-icons">notes</span>
+        </div>
+        <div class="share-card-copy">
+          <h3>Copiar resumen en texto</h3>
+          <p>Formato limpio con tiers y GOTY para pegar en cualquier chat.</p>
+        </div>
+        <span class="material-icons text-share-arrow">content_copy</span>
+      </button>
+    </section>
+  </div>
+</div>

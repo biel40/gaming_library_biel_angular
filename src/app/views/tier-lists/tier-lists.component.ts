@@ -27,6 +27,7 @@ import {
 } from './tier-list.models';
 import { TierListStorageService } from './tier-list-storage.service';
 import { AnnualHoursEditorComponent } from './annual-hours-editor.component';
+import { TierListShareSheetComponent } from './tier-list-share-sheet.component';
 import {
   assignGameToTier,
   computeTierListStats,
@@ -52,7 +53,14 @@ const DEFAULT_YEAR = new Date().getFullYear();
   styleUrls: ['./tier-lists.component.scss'],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterModule, GameCardComponent, AnnualHoursEditorComponent]
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    GameCardComponent,
+    AnnualHoursEditorComponent,
+    TierListShareSheetComponent
+  ]
 })
 export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _supabaseService = inject(SupabaseService);
@@ -68,6 +76,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
   private readonly _cardDensity = signal<CardDensity>(this.readStoredDensity());
   private readonly _presentationMode = signal<boolean>(false);
+  private readonly _telemetryExpanded = signal<boolean>(!this.isMobileViewport());
 
   private readonly _libraryGames = signal<Videogame[]>([]);
   readonly libraryGames = this._libraryGames.asReadonly();
@@ -89,6 +98,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _newYearDraft = signal<number>(DEFAULT_YEAR);
   private readonly _newTitleDraft = signal<string>('');
   private readonly _showDeleteYearModal = signal<boolean>(false);
+  private readonly _showShareSheet = signal<boolean>(false);
 
   private readonly _showPickerModal = signal<boolean>(false);
   private readonly _pickerTargetTier = signal<TierId | null>(null);
@@ -113,6 +123,11 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly theme = this._theme.asReadonly();
   public readonly isLightTheme = computed(() => this._theme() === 'light');
   public readonly cardDensity = this._cardDensity.asReadonly();
+  public readonly gameCardDensity = computed<'full' | 'compact'>(() =>
+    this._cardDensity() === 'compact' ? 'compact' : 'full'
+  );
+  public readonly isPosterView = computed<boolean>(() => this._cardDensity() === 'poster');
+  public readonly telemetryExpanded = this._telemetryExpanded.asReadonly();
   public readonly presentationMode = this._presentationMode.asReadonly();
   public readonly storageMode = this._storageService.storageMode;
 
@@ -128,6 +143,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly newYearDraft = this._newYearDraft.asReadonly();
   public readonly newTitleDraft = this._newTitleDraft.asReadonly();
   public readonly showDeleteYearModal = this._showDeleteYearModal.asReadonly();
+  public readonly showShareSheet = this._showShareSheet.asReadonly();
 
   public readonly showPickerModal = this._showPickerModal.asReadonly();
   public readonly pickerTargetTier = this._pickerTargetTier.asReadonly();
@@ -249,6 +265,10 @@ export class TierListsComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   public onEscapePressed(): void {
+    if (this._showShareSheet()) {
+      this.closeShareSheet();
+      return;
+    }
     if (this.editingHours()) return;
     if (this._activeCardGameId()) {
       this.closeCardActionSheet();
@@ -327,15 +347,14 @@ export class TierListsComponent implements OnInit, OnDestroy {
   }
 
   public toggleCardDensity(): void {
-    const next: CardDensity = this._cardDensity() === 'full' ? 'compact' : 'full';
-    this._cardDensity.set(next);
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem(DENSITY_STORAGE_KEY, next);
-      } catch {
-        // Ignore storage errors
-      }
-    }
+    const order: readonly CardDensity[] = ['poster', 'compact', 'full'];
+    const currentIdx = order.indexOf(this._cardDensity());
+    const next = order[(currentIdx + 1) % order.length];
+    this.setCardDensity(next);
+  }
+
+  public toggleTelemetry(): void {
+    this._telemetryExpanded.update(value => !value);
   }
 
   public setCardDensity(density: CardDensity): void {
@@ -642,6 +661,25 @@ export class TierListsComponent implements OnInit, OnDestroy {
     void this.commitTierListUpdate(updated);
   }
 
+  public openShareSheet(): void {
+    const list = this.activeTierList();
+    if (!list || this.stats().totalRanked === 0) {
+      this._notificationService.info('Añade al menos un juego antes de compartir tu Tier List.');
+      return;
+    }
+    this._showShareSheet.set(true);
+  }
+
+  public closeShareSheet(): void {
+    this._showShareSheet.set(false);
+  }
+
+  public onSharedTierListUpdated(updated: AnnualTierList): void {
+    this._tierLists.update(lists =>
+      lists.map(item => (item.year === updated.year ? updated : item))
+    );
+  }
+
   public async copySummaryToClipboard(): Promise<void> {
     const list = this.activeTierList();
     if (!list || this.stats().totalRanked === 0) {
@@ -766,8 +804,17 @@ export class TierListsComponent implements OnInit, OnDestroy {
   }
 
   private readStoredDensity(): CardDensity {
-    if (typeof localStorage === 'undefined') return 'full';
-    return localStorage.getItem(DENSITY_STORAGE_KEY) === 'compact' ? 'compact' : 'full';
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
+      if (stored === 'poster' || stored === 'compact' || stored === 'full') {
+        return stored;
+      }
+    }
+    return this.isMobileViewport() ? 'poster' : 'full';
+  }
+
+  private isMobileViewport(): boolean {
+    return typeof window !== 'undefined' && window.innerWidth <= 767;
   }
 
   private applyThemeClasses(isLight: boolean): void {

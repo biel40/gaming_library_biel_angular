@@ -1,6 +1,6 @@
 export type TierId = 'S' | 'A' | 'B' | 'C' | 'D';
 
-export type CardDensity = 'full' | 'compact';
+export type CardDensity = 'poster' | 'compact' | 'full';
 
 export type PickerFilterMode = 'all' | 'played' | 'year' | 'favorites' | 'hall-of-fame' | 'playing';
 
@@ -24,6 +24,7 @@ export interface AnnualTierList {
   readonly title: string;
   readonly tiers: readonly TierRow[];
   readonly updatedAt?: string;
+  readonly isPublic?: boolean;
 }
 
 export interface TierDistributionItem {

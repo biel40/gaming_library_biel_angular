@@ -20,6 +20,7 @@ No se usa el CLI de Supabase ni migraciones automáticas.
 | `2026-09-30_hall_of_fame_max_6.sql` | Amplía el límite del Hall de la Fama de 5 a 6 juegos (redefine la función del trigger) | ⏳ Pendiente |
 | `2026-12-16_annual_tier_lists.sql` | Tabla `user_tier_lists` con RLS para almacenar las Tier Lists anuales por usuario y año | ✅ Aplicado |
 | `2026-12-16_playtime_history.sql` | Historial privado de horas y funciones de consulta y registro por año | ✅ Aplicado |
+| `2026-12-16_public_tier_list_share.sql` | Columna `is_public` en `user_tier_lists` y RPC `get_public_tier_list` para compartir Tier Lists mediante enlace público sin login | ✅ Aplicado |
 
 ## Historial de horas
 

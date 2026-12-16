@@ -16,13 +16,31 @@
       <span>Gaming Library · {{ activeTierList()?.year }}</span>
     </div>
     <div class="presentation-controls">
-      <button type="button" class="pill-btn" (click)="toggleCardDensity()" title="Cambiar tamaño de cartas">
-        <span class="material-icons">{{ cardDensity() === 'full' ? 'view_agenda' : 'view_module' }}</span>
-        <span>{{ cardDensity() === 'full' ? 'Compacto' : 'Cartas completas' }}</span>
+      <div class="density-switch density-switch--presentation" role="group" aria-label="Vista de la Tier List">
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'poster'"
+          (click)="setCardDensity('poster')" title="Vista rápida de un vistazo">
+          <span class="material-icons">grid_view</span>
+          <span>Resumen</span>
+        </button>
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
+          (click)="setCardDensity('compact')" title="Cartas compactas">
+          <span class="material-icons">view_carousel</span>
+          <span>Compactas</span>
+        </button>
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
+          (click)="setCardDensity('full')" title="Cartas completas">
+          <span class="material-icons">style</span>
+          <span>Cartas</span>
+        </button>
+      </div>
+      <button type="button" class="pill-btn" (click)="openShareSheet()"
+        [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
+        <span class="material-icons">share</span>
       </button>
-      <button type="button" class="pill-btn pill-btn--exit" (click)="togglePresentationMode()">
+      <button type="button" class="pill-btn pill-btn--exit" (click)="togglePresentationMode()"
+        aria-label="Salir del modo presentación">
         <span class="material-icons">fullscreen_exit</span>
-        <span>Salir</span>
+        <span class="exit-label">Salir</span>
       </button>
     </div>
   </div>
@@ -86,16 +104,21 @@
       </button>
       }
 
-      <div class="density-switch" role="group" aria-label="Estilo de cartas">
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
-          (click)="setCardDensity('full')" title="Cartas completas del Dashboard">
-          <span class="material-icons">style</span>
-          <span class="density-label">Completas</span>
+      <div class="density-switch" role="group" aria-label="Estilo de vista">
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'poster'"
+          (click)="setCardDensity('poster')" title="Vista rápida de toda la Tier List">
+          <span class="material-icons">grid_view</span>
+          <span class="density-label">Resumen</span>
         </button>
         <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
           (click)="setCardDensity('compact')" title="Cartas compactas">
           <span class="material-icons">view_carousel</span>
           <span class="density-label">Compactas</span>
+        </button>
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
+          (click)="setCardDensity('full')" title="Cartas completas del Dashboard">
+          <span class="material-icons">style</span>
+          <span class="density-label">Cartas</span>
         </button>
       </div>
 
@@ -105,8 +128,8 @@
         <span class="material-icons">auto_awesome_motion</span>
       </button>
 
-      <button type="button" class="icon-btn" (click)="copySummaryToClipboard()"
-        [disabled]="stats().totalRanked === 0" title="Copiar ranking en texto" aria-label="Copiar ranking en texto">
+      <button type="button" class="icon-btn" (click)="openShareSheet()"
+        [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
         <span class="material-icons">share</span>
       </button>
 
@@ -155,17 +178,18 @@
         <span>Nuevo año</span>
       </button>
       }
+
+      @if (canEdit() && historyLoaded() && list.year <= currentYear) {
+      <button type="button" class="year-pill year-pill--hours" (click)="editingHours.set(true)">
+        <span class="material-icons" aria-hidden="true">schedule</span>
+        <span>Repartir horas</span>
+      </button>
+      }
     </div>
 
-    @if (canEdit() && historyLoaded() && list.year <= currentYear) {
-    <button type="button" class="year-pill" (click)="editingHours.set(true)">
-      <span class="material-icons" aria-hidden="true">schedule</span>
-      Repartir horas
-    </button>
-    @if (editingHours()) {
+    @if (canEdit() && historyLoaded() && list.year <= currentYear && editingHours()) {
     <app-annual-hours-editor [games]="libraryGames()" [year]="list.year"
       (saved)="applyHours($event)" (dismissed)="editingHours.set(false)" />
-    }
     }
     @if (canEdit() && tierLists().length > 1) {
     <button type="button" class="delete-year-btn" (click)="openDeleteYearModal()"
@@ -184,69 +208,90 @@
   }
 
   @if (stats().totalRanked > 0) {
-  <section class="telemetry-hero" aria-label="Resumen anual">
-    @if (gotyGame(); as goty) {
-    <div class="goty-spotlight" (click)="navigateToGame(goty.id)" role="button" tabindex="0"
-      (keydown.enter)="navigateToGame(goty.id)" [title]="'Ver detalles de ' + goty.name">
-      <img class="goty-backdrop" [src]="goty.image_url" [alt]="" aria-hidden="true">
-      <div class="goty-content">
-        <div class="goty-thumb-wrap">
-          <img class="goty-thumb" [src]="goty.image_url" [alt]="goty.name">
-          <span class="goty-crown-chip">
-            <span class="material-icons">emoji_events</span>
-            <span>GOTY {{ list.year }}</span>
-          </span>
-        </div>
-        <div class="goty-meta">
-          <span class="goty-kicker">#1 en Tier S · Juego del Año</span>
-          <h2 class="goty-title">{{ goty.name }}</h2>
-          <p class="goty-sub">{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</p>
+  <section class="telemetry-section" [class.is-collapsed]="!telemetryExpanded()" aria-label="Resumen anual">
+    <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
+      [attr.aria-expanded]="telemetryExpanded()">
+      <span class="telemetry-toggle-main">
+        @if (gotyGame(); as goty) {
+        <span class="material-icons telemetry-crown-icon" aria-hidden="true">emoji_events</span>
+        <span class="telemetry-toggle-label">GOTY:</span>
+        <strong class="telemetry-toggle-goty">{{ goty.name }}</strong>
+        } @else {
+        <span class="material-icons telemetry-crown-icon" aria-hidden="true">insights</span>
+        <strong class="telemetry-toggle-goty">Resumen {{ list.year }}</strong>
+        }
+      </span>
+      <span class="telemetry-toggle-meta">
+        <span class="telemetry-count-chip">{{ stats().totalRanked }}</span>
+        <span class="material-icons telemetry-chevron" [class.rotated]="telemetryExpanded()">expand_more</span>
+      </span>
+    </button>
+
+    <div class="telemetry-hero" [class.is-collapsed-mobile]="!telemetryExpanded()">
+      @if (gotyGame(); as goty) {
+      <div class="goty-spotlight" (click)="navigateToGame(goty.id)" role="button" tabindex="0"
+        (keydown.enter)="navigateToGame(goty.id)" [title]="'Ver detalles de ' + goty.name">
+        <img class="goty-backdrop" [src]="goty.image_url" [alt]="" aria-hidden="true">
+        <div class="goty-content">
+          <div class="goty-thumb-wrap">
+            <img class="goty-thumb" [src]="goty.image_url" [alt]="goty.name">
+            <span class="goty-crown-chip">
+              <span class="material-icons">emoji_events</span>
+              <span>GOTY {{ list.year }}</span>
+            </span>
+          </div>
+          <div class="goty-meta">
+            <span class="goty-kicker">#1 en Tier S · Juego del Año</span>
+            <h2 class="goty-title">{{ goty.name }}</h2>
+            <p class="goty-sub">{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</p>
+          </div>
         </div>
       </div>
-    </div>
-    }
+      }
 
-    <div class="stats-panel">
-      <div class="stats-kpis">
-        <div class="kpi-chip">
-          <span class="kpi-value">{{ stats().totalRanked }}</span>
-          <span class="kpi-label">{{ stats().totalRanked === 1 ? 'Juego' : 'Juegos' }}</span>
+      <div class="stats-panel">
+        <div class="stats-kpis">
+          <div class="kpi-chip">
+            <span class="kpi-value">{{ stats().totalRanked }}</span>
+            <span class="kpi-label">{{ stats().totalRanked === 1 ? 'Juego' : 'Juegos' }}</span>
+          </div>
+          @if (stats().topGenre; as topGenre) {
+          <div class="kpi-chip">
+            <span class="kpi-value kpi-value--text">{{ topGenre }}</span>
+            <span class="kpi-label">Género top</span>
+          </div>
+          }
+          @if (stats().averageScore !== null) {
+          <div class="kpi-chip kpi-chip--gold">
+            <span class="kpi-value">{{ stats().averageScore }}</span>
+            <span class="kpi-label">Nota media</span>
+          </div>
+          }
         </div>
-        @if (stats().topGenre; as topGenre) {
-        <div class="kpi-chip">
-          <span class="kpi-value kpi-value--text">{{ topGenre }}</span>
-          <span class="kpi-label">Género top</span>
-        </div>
-        }
-        @if (stats().averageScore !== null) {
-        <div class="kpi-chip kpi-chip--gold">
-          <span class="kpi-value">{{ stats().averageScore }}</span>
-          <span class="kpi-label">Nota media</span>
-        </div>
-        }
-      </div>
 
-      <div class="distribution-bar" aria-label="Distribución por tier">
-        @for (segment of stats().distribution; track segment.id) {
-        @if (segment.count > 0) {
-        <div class="distribution-segment" [attr.data-tier]="segment.id"
-          [style.flex-grow]="segment.count"
-          [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
-          <span>{{ segment.id }}</span>
+        <div class="distribution-bar" aria-label="Distribución por tier">
+          @for (segment of stats().distribution; track segment.id) {
+          @if (segment.count > 0) {
+          <div class="distribution-segment" [attr.data-tier]="segment.id"
+            [style.flex-grow]="segment.count"
+            [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
+            <span>{{ segment.id }}</span>
+          </div>
+          }
+          }
         </div>
-        }
-        }
       </div>
     </div>
   </section>
   }
 
-  <main class="tier-board" [class.is-dragging]="!!draggedGameId()">
+  <main class="tier-board" [class.is-dragging]="!!draggedGameId()" [class.tier-board--poster]="isPosterView()">
     @for (row of visibleTiers(); track row.id) {
     @let rowGames = getGamesForTier(row);
     <section class="tier-row"
       [attr.data-tier]="row.id"
       [class.tier-row--s]="row.id === 'S'"
+      [class.tier-row--poster]="isPosterView()"
       [class.is-drag-over]="dragOverTierId() === row.id"
       (dragover)="onTierDragOver($event, row.id)"
       (drop)="onTierDrop($event, row.id)">
@@ -296,16 +341,48 @@
       </div>
 
       <div class="tier-stage" [class.tier-stage--empty]="rowGames.length === 0"
-        [class.tier-stage--compact]="cardDensity() === 'compact'">
+        [class.tier-stage--compact]="cardDensity() === 'compact'"
+        [class.tier-stage--poster]="isPosterView()">
         @if (rowGames.length === 0) {
         <div class="tier-empty-slot">
           @if (canEdit()) {
           <button type="button" class="empty-slot-trigger" (click)="openPickerModal(row.id)">
             <span class="material-icons">add_circle_outline</span>
-            <span>Arrastra cartas aquí o pulsa para añadir a Tier {{ row.id }}</span>
+            <span>{{ isPosterView() ? 'Añadir a Tier ' + row.id : 'Arrastra cartas aquí o pulsa para añadir a Tier ' + row.id }}</span>
           </button>
           } @else {
           <span class="empty-slot-readonly">Sin juegos en Tier {{ row.id }}</span>
+          }
+        </div>
+        } @else if (isPosterView()) {
+        <div class="tier-poster-grid">
+          @for (game of rowGames; track game.id; let idx = $index; let isFirst = $first) {
+          <div class="poster-tile"
+            [class.poster-tile--goty]="row.id === 'S' && isFirst"
+            [class.poster-tile--hof]="!!game.hall_of_fame"
+            [class.is-dragging-source]="draggedGameId() === '' + game.id"
+            [class.is-drop-target]="dragOverGameId() === '' + game.id"
+            [attr.draggable]="canEdit() ? 'true' : null"
+            (dragstart)="onCardDragStart($event, '' + game.id)"
+            (dragend)="onCardDragEnd()"
+            (dragover)="onCardDragOver($event, row.id, '' + game.id)"
+            (drop)="onCardDrop($event, row.id, '' + game.id)"
+            (click)="handleCardClick(game)"
+            role="button"
+            tabindex="0"
+            (keydown.enter)="handleCardClick(game)"
+            [title]="game.name || ''"
+            [attr.aria-label]="canEdit() ? 'Gestionar ' + game.name + ' en Tier ' + row.id : 'Ver ' + game.name">
+            <img class="poster-tile-img" [src]="game.image_url" [alt]="game.name" loading="lazy" decoding="async">
+            @if (row.id === 'S' && isFirst) {
+            <span class="poster-goty-pip" title="Juego del Año">
+              <span class="material-icons">emoji_events</span>
+            </span>
+            }
+            <div class="poster-tile-caption">
+              <span class="poster-tile-title">{{ game.name }}</span>
+            </div>
+          </div>
           }
         </div>
         } @else {
@@ -328,7 +405,7 @@
             <app-game-card
               [game]="game"
               [tierMode]="true"
-              [cardDensity]="cardDensity()"
+              [cardDensity]="gameCardDensity()"
               [theme]="theme()"
               [isReadOnly]="isReadOnly()"
               [gotyBadge]="row.id === 'S' && isFirst ? 'GOTY ' + list.year : null"
@@ -662,6 +739,20 @@
       </div>
     </div>
   </div>
+  }
+  }
+
+  <!-- Sheet: Compartir Tier List -->
+  @if (showShareSheet()) {
+  @if (activeTierList(); as list) {
+  <app-tier-list-share-sheet
+    [tierList]="list"
+    [gamesById]="gamesById()"
+    [isReadOnly]="isReadOnly()"
+    [isLightTheme]="isLightTheme()"
+    (tierListUpdated)="onSharedTierListUpdated($event)"
+    (dismissed)="closeShareSheet()">
+  </app-tier-list-share-sheet>
   }
   }
 </div>

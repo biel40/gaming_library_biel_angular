@@ -1,0 +1,355 @@
+@use '../dashboard/styles/variables' as vars;
+
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(5, 7, 16, 0.74);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+
+  @media (max-width: 767px) {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  button {
+    appearance: none;
+    -webkit-appearance: none;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: inherit;
+
+    &:focus-visible {
+      outline: 2px solid vars.$accent-gold;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.share-sheet {
+  width: min(500px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(165deg, #1d2238 0%, #14182b 60%, #101322 100%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+  padding: 1.15rem 1.2rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @media (max-width: 767px) {
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+    padding: 0.9rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.sheet-handle {
+  display: none;
+
+  @media (max-width: 767px) {
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    margin: 0 auto 0.2rem;
+  }
+}
+
+.share-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  h2 {
+    font-size: 1.18rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+}
+
+.share-kicker {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: vars.$accent-gold;
+  margin-bottom: 0.15rem;
+}
+
+.close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover {
+    background: rgba(255, 87, 34, 0.2);
+    color: #ffffff;
+  }
+}
+
+.share-card {
+  padding: 0.9rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.045);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+
+  &--highlight {
+    border-color: rgba(255, 215, 0, 0.36);
+    background:
+      radial-gradient(ellipse 80% 70% at 0% 0%, rgba(255, 215, 0, 0.12), transparent 65%),
+      rgba(255, 255, 255, 0.05);
+  }
+
+  &--compact {
+    padding: 0;
+  }
+}
+
+.share-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.share-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  .material-icons { font-size: 1.2rem; }
+
+  &--gold { background: rgba(255, 215, 0, 0.16); color: #ffd700; }
+  &--violet { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+  &--cyan { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+}
+
+.share-card-copy {
+  flex: 1;
+  min-width: 0;
+
+  h3 {
+    font-size: 0.94rem;
+    font-weight: 800;
+    margin-bottom: 0.1rem;
+  }
+
+  p {
+    font-size: 0.76rem;
+    color: rgba(255, 255, 255, 0.62);
+    line-height: 1.35;
+  }
+}
+
+.toggle-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease;
+
+  &.is-on {
+    background: linear-gradient(135deg, #ffd700, #ff9f1c);
+    border-color: transparent;
+
+    .toggle-knob {
+      transform: translateX(20px);
+      background: #2b1800;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+}
+
+.toggle-knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.share-notice {
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(255, 193, 7, 0.12);
+  border: 1px solid rgba(255, 193, 7, 0.34);
+  font-size: 0.75rem;
+  color: #ffe082;
+  line-height: 1.4;
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+  }
+}
+
+.url-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 11px;
+  background: rgba(8, 11, 22, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.url-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: rgba(255, 243, 176, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.url-open-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex-shrink: 0;
+
+  .material-icons { font-size: 0.95rem; }
+  &:hover { background: rgba(255, 215, 0, 0.2); color: vars.$accent-gold; }
+}
+
+.share-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.action-btn {
+  flex: 1;
+  height: 42px;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+
+  .material-icons { font-size: 1.1rem; }
+  &:disabled { opacity: 0.5; cursor: progress; }
+  &:active:not(:disabled) { transform: scale(0.98); }
+
+  &--primary {
+    border: 1px solid rgba(255, 236, 153, 0.5);
+    background: linear-gradient(135deg, #ffd700 0%, #ff9f1c 60%, #ff5722 100%);
+    color: #211300;
+  }
+
+  &--secondary {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.075);
+    color: #f8fafc;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.14);
+    }
+  }
+
+  &--icon {
+    flex: 0 0 44px;
+    padding: 0;
+  }
+}
+
+.text-share-row {
+  width: 100%;
+  padding: 0.85rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  border-radius: 16px;
+  transition: background 0.18s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.text-share-arrow {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+// ─── Light Theme ──────────────────────────────────────────────────────────────
+.share-backdrop.light-theme {
+  .share-sheet {
+    background: #ffffff;
+    color: #1a1a2e;
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  }
+
+  .sheet-handle { background: rgba(15, 23, 42, 0.18); }
+  .share-kicker { color: #b45309; }
+  .close-btn { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.1); color: #1a1a2e; }
+  .share-card { background: #f8fafc; border-color: rgba(15, 23, 42, 0.1); &--highlight { background: #fffbeb; border-color: rgba(217, 119, 6, 0.35); } }
+  .share-card-copy p { color: rgba(26, 26, 46, 0.62); }
+  .toggle-switch:not(.is-on) { background: rgba(15, 23, 42, 0.14); border-color: rgba(15, 23, 42, 0.18); }
+  .url-preview-row { background: #ffffff; border-color: rgba(15, 23, 42, 0.12); }
+  .url-text { color: #92400e; }
+  .url-open-btn { background: #f1f5f9; color: #1a1a2e; }
+  .action-btn--secondary { background: #ffffff; border-color: rgba(15, 23, 42, 0.14); color: #1a1a2e; &:hover:not(:disabled) { background: #f1f5f9; } }
+  .share-notice { background: #fef3c7; border-color: rgba(217, 119, 6, 0.4); color: #92400e; }
+  .text-share-arrow { color: rgba(26, 26, 46, 0.45); }
+}

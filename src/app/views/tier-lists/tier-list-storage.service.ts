@@ -41,7 +41,8 @@ export class TierListStorageService {
       const saved = await this._supabaseService.upsertAnnualTierList({
         year: list.year,
         title: list.title,
-        tiers: list.tiers
+        tiers: list.tiers,
+        is_public: list.isPublic
       });
       this._storageMode.set('supabase');
       return this.mapRecord(saved);
@@ -73,13 +74,28 @@ export class TierListStorageService {
     }
   }
 
+  public async setPublic(list: AnnualTierList, isPublic: boolean): Promise<AnnualTierList> {
+    if (this._storageMode() === 'local') {
+      throw new Error('PUBLIC_SHARE_REQUIRES_SUPABASE');
+    }
+
+    const ensured = list.id ? list : await this.save({ ...list, isPublic });
+    if (!ensured.id) {
+      throw new Error('PUBLIC_SHARE_REQUIRES_SUPABASE');
+    }
+
+    const updated = await this._supabaseService.setAnnualTierListPublic(ensured.year, isPublic);
+    return this.mapRecord(updated);
+  }
+
   private mapRecord(record: AnnualTierListRecord): AnnualTierList {
     return {
       id: record.id,
       year: Number(record.year),
       title: record.title?.trim() || `Tier List ${record.year}`,
       tiers: normalizeTierRows(record.tiers),
-      updatedAt: record.updated_at
+      updatedAt: record.updated_at,
+      isPublic: Boolean(record.is_public)
     };
   }
 

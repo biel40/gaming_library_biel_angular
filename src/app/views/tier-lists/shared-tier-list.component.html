@@ -1,0 +1,282 @@
+<div class="shared-tier-page" [class.light-theme]="isLightTheme()">
+  <div class="ambient-stage" aria-hidden="true">
+    <span class="ambient-orb orb-gold"></span>
+    <span class="ambient-orb orb-crimson"></span>
+    <span class="ambient-orb orb-violet"></span>
+    <span class="ambient-grid"></span>
+  </div>
+
+  <header class="shared-topbar">
+    <div class="brand-chip">
+      <span class="material-icons">sports_esports</span>
+      <span>Gaming Library</span>
+    </div>
+
+    @if (!loading() && !notFound() && !error() && tierList()) {
+    <div class="shared-controls">
+      <div class="density-switch" role="group" aria-label="Estilo de vista">
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'poster'"
+          (click)="setCardDensity('poster')" title="Vista rápida">
+          <span class="material-icons">grid_view</span>
+          <span>Resumen</span>
+        </button>
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
+          (click)="setCardDensity('compact')" title="Cartas compactas">
+          <span class="material-icons">view_carousel</span>
+          <span>Compactas</span>
+        </button>
+        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
+          (click)="setCardDensity('full')" title="Cartas completas">
+          <span class="material-icons">style</span>
+          <span>Cartas</span>
+        </button>
+      </div>
+
+      <button type="button" class="icon-btn" (click)="downloadPoster()" [disabled]="exportingImage()"
+        title="Descargar como imagen PNG" aria-label="Descargar como imagen PNG">
+        <span class="material-icons">{{ exportingImage() ? 'hourglass_top' : 'download' }}</span>
+      </button>
+
+      <button type="button" class="icon-btn" (click)="toggleTheme()"
+        [title]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'" aria-label="Cambiar tema">
+        <span class="material-icons">{{ isLightTheme() ? 'dark_mode' : 'light_mode' }}</span>
+      </button>
+    </div>
+    }
+  </header>
+
+  @if (loading()) {
+  <section class="state-card" aria-live="polite">
+    <div class="spinner-ring"></div>
+    <h2>Cargando Tier List…</h2>
+    <p>Preparando el ranking anual compartido.</p>
+  </section>
+  } @else if (notFound()) {
+  <section class="state-card">
+    <span class="material-icons state-icon">lock_outline</span>
+    <h2>Esta Tier List no está disponible</h2>
+    <p>El enlace puede haber caducado o su autor ha desactivado el acceso público.</p>
+    <a routerLink="/dashboard" class="cta-link">Ir a Gaming Library</a>
+  </section>
+  } @else if (error()) {
+  <section class="state-card">
+    <span class="material-icons state-icon">error_outline</span>
+    <h2>Algo salió mal</h2>
+    <p>{{ error() }}</p>
+  </section>
+  } @else {
+  @if (tierList(); as list) {
+  <section class="shared-hero">
+    <div class="owner-kicker">
+      @if (ownerAvatar(); as avatar) {
+      <img class="owner-avatar" [src]="avatar" [alt]="ownerName() || 'Autor'">
+      }
+      <span>
+        @if (ownerName(); as name) {
+        TIER LIST DE {{ name }} · {{ list.year }}
+        } @else {
+        RANKING ANUAL · {{ list.year }}
+        }
+      </span>
+    </div>
+    <h1>{{ list.title }}</h1>
+  </section>
+
+  @if (stats().totalRanked > 0) {
+  <section class="telemetry-section" aria-label="Resumen anual">
+    <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
+      [attr.aria-expanded]="telemetryExpanded()">
+      <span class="telemetry-toggle-main">
+        @if (gotyGame(); as goty) {
+        <span class="material-icons telemetry-crown-icon" aria-hidden="true">emoji_events</span>
+        <span class="telemetry-toggle-label">GOTY:</span>
+        <strong class="telemetry-toggle-goty">{{ goty.name }}</strong>
+        } @else {
+        <span class="material-icons telemetry-crown-icon" aria-hidden="true">insights</span>
+        <strong class="telemetry-toggle-goty">Resumen {{ list.year }}</strong>
+        }
+      </span>
+      <span class="telemetry-toggle-meta">
+        <span class="telemetry-count-chip">{{ stats().totalRanked }}</span>
+        <span class="material-icons telemetry-chevron" [class.rotated]="telemetryExpanded()">expand_more</span>
+      </span>
+    </button>
+
+    <div class="telemetry-hero" [class.is-collapsed-mobile]="!telemetryExpanded()">
+      @if (gotyGame(); as goty) {
+      <div class="goty-spotlight" (click)="openPreview(goty)" role="button" tabindex="0"
+        (keydown.enter)="openPreview(goty)">
+        <img class="goty-backdrop" [src]="goty.image_url" [alt]="" aria-hidden="true">
+        <div class="goty-content">
+          <div class="goty-thumb-wrap">
+            <img class="goty-thumb" [src]="goty.image_url" [alt]="goty.name">
+            <span class="goty-crown-chip">
+              <span class="material-icons">emoji_events</span>
+              <span>GOTY {{ list.year }}</span>
+            </span>
+          </div>
+          <div class="goty-meta">
+            <span class="goty-kicker">#1 en Tier S · Juego del Año</span>
+            <h2 class="goty-title">{{ goty.name }}</h2>
+            <p class="goty-sub">{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</p>
+          </div>
+        </div>
+      </div>
+      }
+
+      <div class="stats-panel">
+        <div class="stats-kpis">
+          <div class="kpi-chip">
+            <span class="kpi-value">{{ stats().totalRanked }}</span>
+            <span class="kpi-label">{{ stats().totalRanked === 1 ? 'Juego' : 'Juegos' }}</span>
+          </div>
+          @if (stats().topGenre; as topGenre) {
+          <div class="kpi-chip">
+            <span class="kpi-value kpi-value--text">{{ topGenre }}</span>
+            <span class="kpi-label">Género top</span>
+          </div>
+          }
+          @if (stats().averageScore !== null) {
+          <div class="kpi-chip kpi-chip--gold">
+            <span class="kpi-value">{{ stats().averageScore }}</span>
+            <span class="kpi-label">Nota media</span>
+          </div>
+          }
+        </div>
+
+        <div class="distribution-bar" aria-label="Distribución por tier">
+          @for (segment of stats().distribution; track segment.id) {
+          @if (segment.count > 0) {
+          <div class="distribution-segment" [attr.data-tier]="segment.id"
+            [style.flex-grow]="segment.count"
+            [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
+            <span>{{ segment.id }}</span>
+          </div>
+          }
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+  }
+
+  <main class="tier-board" [class.tier-board--poster]="isPosterView()">
+    @for (row of visibleTiers(); track row.id) {
+    @let rowGames = getGamesForTier(row);
+    <section class="tier-row"
+      [attr.data-tier]="row.id"
+      [class.tier-row--s]="row.id === 'S'"
+      [class.tier-row--poster]="isPosterView()">
+
+      <div class="tier-crest">
+        <div class="tier-badge-letter">
+          <div class="tier-badge-face">
+            <span class="tier-letter">{{ row.id }}</span>
+          </div>
+          <span class="tier-emblem-seal" aria-hidden="true">
+            <span class="material-icons tier-emblem-icon">{{ getTierIcon(row.id) }}</span>
+          </span>
+        </div>
+
+        <div class="tier-crest-copy">
+          <span class="tier-name">{{ row.label }}</span>
+          <span class="tier-subtitle">{{ getTierSubtitle(row.id) }}</span>
+        </div>
+
+        <span class="tier-count-pill">{{ rowGames.length }}</span>
+      </div>
+
+      <div class="tier-stage" [class.tier-stage--poster]="isPosterView()">
+        @if (isPosterView()) {
+        <div class="tier-poster-grid">
+          @for (game of rowGames; track game.id; let isFirst = $first) {
+          <div class="poster-tile"
+            [class.poster-tile--goty]="row.id === 'S' && isFirst"
+            [class.poster-tile--hof]="!!game.hall_of_fame"
+            (click)="openPreview(game)"
+            role="button"
+            tabindex="0"
+            (keydown.enter)="openPreview(game)"
+            [title]="game.name || ''">
+            <img class="poster-tile-img" [src]="game.image_url" [alt]="game.name" loading="lazy" decoding="async">
+            @if (row.id === 'S' && isFirst) {
+            <span class="poster-goty-pip" title="Juego del Año">
+              <span class="material-icons">emoji_events</span>
+            </span>
+            }
+            <div class="poster-tile-caption">
+              <span class="poster-tile-title">{{ game.name }}</span>
+            </div>
+          </div>
+          }
+        </div>
+        } @else {
+        <div class="tier-cards-rail">
+          @for (game of rowGames; track game.id; let idx = $index; let isFirst = $first) {
+          <div class="tier-card-slot" (click)="openPreview(game)" role="button" tabindex="0"
+            (keydown.enter)="openPreview(game)">
+            <app-game-card
+              [game]="game"
+              [tierMode]="true"
+              [cardDensity]="gameCardDensity()"
+              [theme]="theme()"
+              [isReadOnly]="true"
+              [gotyBadge]="row.id === 'S' && isFirst ? 'GOTY ' + list.year : null"
+              [rankNumber]="idx + 1">
+            </app-game-card>
+          </div>
+          }
+        </div>
+        }
+      </div>
+    </section>
+    }
+  </main>
+
+  <footer class="shared-footer">
+    <span class="material-icons">sports_esports</span>
+    <span>Creado con Gaming Library</span>
+  </footer>
+  }
+  }
+
+  @if (previewGame(); as game) {
+  <div class="modal-backdrop" (click)="closePreview()" role="presentation">
+    <div class="preview-sheet" (click)="$event.stopPropagation()" role="dialog" aria-modal="true"
+      [attr.aria-label]="'Detalles de ' + game.name">
+      <div class="preview-cover-wrap">
+        <img class="preview-cover" [src]="game.image_url" [alt]="game.name">
+        <button type="button" class="close-preview-btn" (click)="closePreview()" aria-label="Cerrar">
+          <span class="material-icons">close</span>
+        </button>
+        @if (previewGameTier(); as tierId) {
+        <span class="preview-tier-badge" [attr.data-tier]="tierId">Tier {{ tierId }}</span>
+        }
+        @if (game.score && game.score > 0) {
+        <span class="preview-score-badge">
+          <span class="material-icons">star</span>
+          <span>{{ game.score }}/10</span>
+        </span>
+        }
+      </div>
+      <div class="preview-body">
+        <h2>{{ game.name }}</h2>
+        <p class="preview-meta">
+          {{ game.genre || 'Videojuego' }} · {{ game.platform || 'Biblioteca' }}
+          @if (game.releaseDate) {
+          · {{ game.releaseDate | date: 'yyyy' }}
+          }
+        </p>
+        @if (game.review) {
+        <div class="preview-review">
+          <span class="review-label">Opinión</span>
+          <p>{{ game.review }}</p>
+        </div>
+        } @else if (game.description) {
+        <p class="preview-description">{{ game.description }}</p>
+        }
+      </div>
+    </div>
+  </div>
+  }
+</div>
