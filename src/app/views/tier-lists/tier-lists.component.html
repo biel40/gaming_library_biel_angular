@@ -11,9 +11,25 @@
 
   @if (presentationMode()) {
   <div class="presentation-bar">
-    <div class="presentation-brand">
-      <span class="material-icons">military_tech</span>
-      <span>Gaming Library · {{ activeTierList()?.year }}</span>
+    <div class="presentation-lead">
+      <a routerLink="/dashboard" class="icon-btn back-btn" title="Volver al Dashboard" aria-label="Volver al Dashboard">
+        <span class="material-icons">arrow_back</span>
+      </a>
+      @if (tierLists().length > 1) {
+      <div class="presentation-years" role="group" aria-label="Año de la Tier List">
+        @for (item of tierLists(); track item.year) {
+        <button type="button" class="presentation-year" [class.active]="item.year === activeTierList()?.year"
+          (click)="selectYear(item.year)" [attr.aria-pressed]="item.year === activeTierList()?.year">
+          {{ item.year }}
+        </button>
+        }
+      </div>
+      } @else {
+      <div class="presentation-brand">
+        <span class="material-icons">military_tech</span>
+        <span>Gaming Library · {{ activeTierList()?.year }}</span>
+      </div>
+      }
     </div>
     <div class="presentation-controls">
       <div class="density-switch density-switch--presentation" role="group" aria-label="Vista de la Tier List">
@@ -21,11 +37,6 @@
           (click)="setCardDensity('poster')" title="Vista rápida de un vistazo">
           <span class="material-icons">grid_view</span>
           <span>Resumen</span>
-        </button>
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
-          (click)="setCardDensity('compact')" title="Cartas compactas">
-          <span class="material-icons">view_carousel</span>
-          <span>Compactas</span>
         </button>
         <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
           (click)="setCardDensity('full')" title="Cartas completas">
@@ -37,11 +48,13 @@
         [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
         <span class="material-icons">share</span>
       </button>
+      @if (!isReadOnly()) {
       <button type="button" class="pill-btn pill-btn--exit" (click)="togglePresentationMode()"
-        aria-label="Salir del modo presentación">
-        <span class="material-icons">fullscreen_exit</span>
-        <span class="exit-label">Salir</span>
+        title="Editar la Tier List" aria-label="Salir del modo presentación y editar">
+        <span class="material-icons">edit</span>
+        <span class="exit-label">Editar</span>
       </button>
+      }
     </div>
   </div>
   }
@@ -98,9 +111,11 @@
 
     <div class="header-actions">
       @if (canEdit()) {
-      <button type="button" class="primary-cta-btn" (click)="openPickerModal()" title="Añadir juegos de tu biblioteca">
-        <span class="material-icons">add_circle</span>
-        <span>Añadir juegos</span>
+      <button type="button" class="add-games-btn" (click)="openPickerModal()" title="Añadir juegos de tu biblioteca">
+        <span class="add-games-icon" aria-hidden="true">
+          <span class="material-icons">add</span>
+        </span>
+        <span class="add-games-label">Añadir juegos</span>
       </button>
       }
 
@@ -109,11 +124,6 @@
           (click)="setCardDensity('poster')" title="Vista rápida de toda la Tier List">
           <span class="material-icons">grid_view</span>
           <span class="density-label">Resumen</span>
-        </button>
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
-          (click)="setCardDensity('compact')" title="Cartas compactas">
-          <span class="material-icons">view_carousel</span>
-          <span class="density-label">Compactas</span>
         </button>
         <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
           (click)="setCardDensity('full')" title="Cartas completas del Dashboard">
@@ -125,7 +135,7 @@
       <button type="button" class="icon-btn" (click)="togglePresentationMode()"
         [disabled]="stats().totalRanked === 0" title="Modo presentación (ideal para capturas)"
         aria-label="Activar modo presentación">
-        <span class="material-icons">auto_awesome_motion</span>
+        <span class="material-icons">slideshow</span>
       </button>
 
       <button type="button" class="icon-btn" (click)="openShareSheet()"
@@ -341,7 +351,6 @@
       </div>
 
       <div class="tier-stage" [class.tier-stage--empty]="rowGames.length === 0"
-        [class.tier-stage--compact]="cardDensity() === 'compact'"
         [class.tier-stage--poster]="isPosterView()">
         @if (rowGames.length === 0) {
         <div class="tier-empty-slot">
@@ -405,7 +414,7 @@
             <app-game-card
               [game]="game"
               [tierMode]="true"
-              [cardDensity]="gameCardDensity()"
+              cardDensity="full"
               [theme]="theme()"
               [isReadOnly]="isReadOnly()"
               [gotyBadge]="row.id === 'S' && isFirst ? 'GOTY ' + list.year : null"

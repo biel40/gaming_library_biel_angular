@@ -20,11 +20,6 @@
           <span class="material-icons">grid_view</span>
           <span>Resumen</span>
         </button>
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'compact'"
-          (click)="setCardDensity('compact')" title="Cartas compactas">
-          <span class="material-icons">view_carousel</span>
-          <span>Compactas</span>
-        </button>
         <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
           (click)="setCardDensity('full')" title="Cartas completas">
           <span class="material-icons">style</span>
@@ -218,7 +213,7 @@
             <app-game-card
               [game]="game"
               [tierMode]="true"
-              [cardDensity]="gameCardDensity()"
+              cardDensity="full"
               [theme]="theme()"
               [isReadOnly]="true"
               [gotyBadge]="row.id === 'S' && isFirst ? 'GOTY ' + list.year : null"

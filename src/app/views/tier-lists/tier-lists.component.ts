@@ -75,7 +75,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _isReadOnly = signal<boolean>(false);
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
   private readonly _cardDensity = signal<CardDensity>(this.readStoredDensity());
-  private readonly _presentationMode = signal<boolean>(false);
+  private readonly _presentationMode = signal<boolean>(true);
   private readonly _telemetryExpanded = signal<boolean>(!this.isMobileViewport());
 
   private readonly _libraryGames = signal<Videogame[]>([]);
@@ -123,12 +123,12 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly theme = this._theme.asReadonly();
   public readonly isLightTheme = computed(() => this._theme() === 'light');
   public readonly cardDensity = this._cardDensity.asReadonly();
-  public readonly gameCardDensity = computed<'full' | 'compact'>(() =>
-    this._cardDensity() === 'compact' ? 'compact' : 'full'
-  );
   public readonly isPosterView = computed<boolean>(() => this._cardDensity() === 'poster');
   public readonly telemetryExpanded = this._telemetryExpanded.asReadonly();
-  public readonly presentationMode = this._presentationMode.asReadonly();
+  /** Presentation is the default landing view; it only applies once there is something ranked to show. */
+  public readonly presentationMode = computed<boolean>(
+    () => this._presentationMode() && !this._loading() && this.stats().totalRanked > 0
+  );
   public readonly storageMode = this._storageService.storageMode;
 
   public readonly tierLists = this._tierLists.asReadonly();
@@ -175,7 +175,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly visibleTiers = computed<readonly TierRow[]>(() => {
     const list = this.activeTierList();
     if (!list) return [];
-    if (!this._presentationMode()) return list.tiers;
+    if (!this.presentationMode()) return list.tiers;
     return list.tiers.filter(row => this.getGamesForTier(row).length > 0);
   });
 
@@ -251,7 +251,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   });
 
   public readonly canEdit = computed<boolean>(
-    () => !this._isReadOnly() && !this._presentationMode()
+    () => !this._isReadOnly() && !this.presentationMode()
   );
 
   public ngOnInit(): void {
@@ -294,7 +294,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
       this.cancelTierLabelEdit();
       return;
     }
-    if (this._presentationMode()) {
+    if (this.presentationMode()) {
       this._presentationMode.set(false);
     }
   }
@@ -347,10 +347,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   }
 
   public toggleCardDensity(): void {
-    const order: readonly CardDensity[] = ['poster', 'compact', 'full'];
-    const currentIdx = order.indexOf(this._cardDensity());
-    const next = order[(currentIdx + 1) % order.length];
-    this.setCardDensity(next);
+    this.setCardDensity(this._cardDensity() === 'poster' ? 'full' : 'poster');
   }
 
   public toggleTelemetry(): void {
@@ -369,7 +366,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   }
 
   public togglePresentationMode(): void {
-    const next = !this._presentationMode();
+    const next = !this.presentationMode();
     this._presentationMode.set(next);
     if (next) {
       this._editingTitle.set(false);
@@ -806,8 +803,12 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readStoredDensity(): CardDensity {
     if (typeof localStorage !== 'undefined') {
       const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
-      if (stored === 'poster' || stored === 'compact' || stored === 'full') {
+      if (stored === 'poster' || stored === 'full') {
         return stored;
+      }
+      // 'compact' was removed: migrate it to the full card view.
+      if (stored === 'compact') {
+        return 'full';
       }
     }
     return this.isMobileViewport() ? 'poster' : 'full';

@@ -63,9 +63,6 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
   public readonly isLightTheme = computed(() => this._theme() === 'light');
   public readonly cardDensity = this._cardDensity.asReadonly();
   public readonly isPosterView = computed(() => this._cardDensity() === 'poster');
-  public readonly gameCardDensity = computed<'full' | 'compact'>(() =>
-    this._cardDensity() === 'compact' ? 'compact' : 'full'
-  );
   public readonly telemetryExpanded = this._telemetryExpanded.asReadonly();
 
   public readonly tierList = this._tierList.asReadonly();

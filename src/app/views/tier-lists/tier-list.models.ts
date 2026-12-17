@@ -1,6 +1,6 @@
 export type TierId = 'S' | 'A' | 'B' | 'C' | 'D';
 
-export type CardDensity = 'poster' | 'compact' | 'full';
+export type CardDensity = 'poster' | 'full';
 
 export type PickerFilterMode = 'all' | 'played' | 'year' | 'favorites' | 'hall-of-fame' | 'playing';
 
