@@ -27,7 +27,7 @@
     }
     } @else {
     @if (rankNumber() !== null) {
-    <div class="tier-rank-pill" [class.is-first]="rankNumber() === 1" [attr.aria-label]="'Posición ' + rankNumber()">
+    <div class="tier-rank-pill" [class.is-first]="!!gotyBadge()" [attr.aria-label]="'Posición ' + rankNumber()">
       #{{ rankNumber() }}
     </div>
     }
@@ -74,6 +74,8 @@
         @if (isTierCompact()) {
         <p class="card-compact-meta">{{ gameGenre() || 'Sin género' }}</p>
         <p class="card-compact-platform">{{ gamePlatform() || 'Multiplataforma' }}</p>
+        } @else if (tierMode()) {
+        <p class="card-tier-meta" [title]="tierMeta()">{{ tierMeta() }}</p>
         } @else {
         <p class="card-genre">Género: {{ gameGenre() }}</p>
         <p class="card-platform">Plataforma: {{ gamePlatform() }}</p>

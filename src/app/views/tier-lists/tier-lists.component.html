@@ -24,11 +24,6 @@
         </button>
         }
       </div>
-      } @else {
-      <div class="presentation-brand">
-        <span class="material-icons">military_tech</span>
-        <span>Gaming Library · {{ activeTierList()?.year }}</span>
-      </div>
       }
     </div>
     <div class="presentation-controls">
@@ -44,6 +39,11 @@
           <span>Cartas</span>
         </button>
       </div>
+      <button type="button" class="pill-btn" (click)="toggleTheme()"
+        [title]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'"
+        [attr.aria-label]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'">
+        <span class="material-icons">{{ isLightTheme() ? 'dark_mode' : 'light_mode' }}</span>
+      </button>
       <button type="button" class="pill-btn" (click)="openShareSheet()"
         [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
         <span class="material-icons">share</span>
@@ -212,12 +212,20 @@
 
   @if (presentationMode()) {
   <section class="presentation-hero">
-    <span class="presentation-kicker">RANKING ANUAL · {{ list.year }}</span>
     <h1>{{ list.title }}</h1>
+    <p class="presentation-summary">
+      <span>{{ stats().totalRanked }} {{ stats().totalRanked === 1 ? 'juego' : 'juegos' }}</span>
+      @if (stats().topGenre; as topGenre) {
+      <span>Género top: {{ topGenre }}</span>
+      }
+      @if (stats().averageScore !== null) {
+      <span>Nota media: {{ stats().averageScore }}</span>
+      }
+    </p>
   </section>
   }
 
-  @if (stats().totalRanked > 0) {
+  @if (!presentationMode() && stats().totalRanked > 0) {
   <section class="telemetry-section" [class.is-collapsed]="!telemetryExpanded()" aria-label="Resumen anual">
     <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
       [attr.aria-expanded]="telemetryExpanded()">

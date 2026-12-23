@@ -54,6 +54,12 @@ export class GameCardComponent {
   readonly gameGenre = computed(() => this._game()?.genre);
   readonly gamePlatform = computed(() => this._game()?.platform);
   readonly gameReleaseDate = computed(() => this._game()?.releaseDate);
+  /** Single-line summary for tier cards, skipping whatever the game is missing. */
+  readonly tierMeta = computed(() => {
+    const releaseDate = this.gameReleaseDate();
+    const releaseYear = releaseDate ? new Date(releaseDate).getFullYear() : null;
+    return [this.gameGenre(), this.gamePlatform(), releaseYear].filter(Boolean).join(' · ');
+  });
   readonly gameImageUrl = computed(() => this._game()?.image_url);
   readonly isPlatinumTarget = computed(() => this._game()?.platinum_target || false);
   readonly platinumTargetIcon = computed(() => this.isPlatinumTarget() ? 'flag' : 'outlined_flag');

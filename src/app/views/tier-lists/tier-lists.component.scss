@@ -90,12 +90,14 @@
     --tier-to: #ff9f1c;
     --tier-rgb: 255, 208, 0;
     --tier-ink: #2c1a00;
+    --tier-solid: #f2b632;
   }
 
   [data-tier='A'] {
     --tier-from: #ff4b6e;
     --tier-to: #ff7b54;
     --tier-rgb: 255, 82, 119;
+    --tier-solid: #d6455d;
     --tier-ink: #ffffff;
   }
 
@@ -103,6 +105,7 @@
     --tier-from: #a855f7;
     --tier-to: #ec4899;
     --tier-rgb: 168, 85, 247;
+    --tier-solid: #8b53c6;
     --tier-ink: #ffffff;
   }
 
@@ -110,6 +113,7 @@
     --tier-from: #38bdf8;
     --tier-to: #2563eb;
     --tier-rgb: 56, 189, 248;
+    --tier-solid: #2f74d0;
     --tier-ink: #ffffff;
   }
 
@@ -117,6 +121,7 @@
     --tier-from: #94a3b8;
     --tier-to: #475569;
     --tier-rgb: 148, 163, 184;
+    --tier-solid: #5f6b7d;
     --tier-ink: #ffffff;
   }
 
@@ -1906,29 +1911,6 @@
   }
 }
 
-.presentation-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(255, 215, 0, 0.12);
-  border: 1px solid rgba(255, 215, 0, 0.35);
-  color: vars.$accent-gold;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-
-  .material-icons {
-    font-size: 1rem;
-  }
-
-  @media (max-width: 767px) {
-    display: none;
-  }
-}
-
 .presentation-lead {
   display: flex;
   align-items: center;
@@ -2024,9 +2006,13 @@
     font-size: 1rem;
   }
 
-  &--exit {
-    border-color: rgba(255, 215, 0, 0.55);
-    color: vars.$accent-gold;
+  &:hover:not(:disabled) {
+    border-color: var(--stroke-strong);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   @media (max-width: 480px) {
@@ -2048,29 +2034,27 @@
     margin-bottom: 0.75rem;
   }
 
-  .presentation-kicker {
-    display: inline-block;
-    font-size: 0.74rem;
-    font-weight: 800;
-    letter-spacing: 0.2em;
-    color: vars.$accent-gold;
-    margin-bottom: 0.2rem;
-
-    @media (max-width: 767px) {
-      font-size: 0.64rem;
-      letter-spacing: 0.16em;
-    }
-  }
-
   h1 {
-    font-size: clamp(1.45rem, 4vw, 2.9rem);
-    font-weight: 900;
-    letter-spacing: -0.025em;
-    line-height: 1.12;
-    background: linear-gradient(95deg, #ffffff 0%, #fff3b0 50%, #ff9f1c 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    margin: 0;
+    font-size: clamp(1.45rem, 3.4vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink-primary);
+  }
+}
+
+.presentation-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 1.25rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+
+  @media (max-width: 767px) {
+    font-size: 0.78rem;
   }
 }
 
@@ -2973,8 +2957,7 @@
     box-shadow: none;
   }
 
-  .title-row h1,
-  .presentation-hero h1 {
+  .title-row h1 {
     background: linear-gradient(95deg, #1a1a2e 0%, #b45309 65%, #d84315 100%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -3051,21 +3034,6 @@
       background: linear-gradient(180deg, #fef3c7 0%, #fffbeb 100%);
       box-shadow: 0 6px 18px rgba(217, 119, 6, 0.16);
     }
-  }
-
-  .presentation-brand {
-    background: rgba(217, 119, 6, 0.1);
-    border-color: rgba(217, 119, 6, 0.35);
-    color: #b45309;
-  }
-
-  .pill-btn--exit {
-    border-color: rgba(217, 119, 6, 0.55);
-    color: #b45309;
-  }
-
-  .presentation-hero .presentation-kicker {
-    color: #b45309;
   }
 
   .telemetry-toggle-bar {
@@ -3287,6 +3255,62 @@
         color: #1a1a2e;
       }
     }
+  }
+}
+
+// ─── Presentation: calm surfaces ──────────────────────────────────────────────
+// Covers carry the color here, so each tier only keeps its hue on the letter badge.
+.tier-lists-page.presentation-mode {
+  .ambient-stage {
+    display: none;
+  }
+
+  .tier-row {
+    border-color: var(--stroke-soft);
+    background: var(--surface-glass);
+    box-shadow: none;
+  }
+
+  .tier-crest {
+    background: none;
+    border-color: var(--stroke-soft);
+  }
+
+  .tier-badge-letter {
+    filter: none;
+  }
+
+  .tier-badge-face {
+    background: var(--tier-solid);
+    border: none;
+    box-shadow: none;
+    animation: none;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  .tier-letter {
+    text-shadow: none;
+  }
+
+  .tier-emblem-seal {
+    display: none;
+  }
+
+  .tier-count-pill {
+    background: var(--surface-subtle);
+    border-color: transparent;
+    color: var(--ink-secondary);
+  }
+
+  .density-option.active,
+  .presentation-year.active {
+    background: var(--stroke-soft);
+    color: var(--ink-primary);
+    box-shadow: none;
   }
 }
 
