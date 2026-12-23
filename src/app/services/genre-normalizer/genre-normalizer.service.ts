@@ -114,6 +114,10 @@ export class GenreNormalizerService {
         }
     ];
 
+    public getGenreOptions(): string[] {
+        return this.genreMappings.map(mapping => mapping.normalized).sort((a, b) => a.localeCompare(b, 'es'));
+    }
+
     normalizeGenre(genre: string | undefined | null): string {
         if (!genre) {
             return 'Sin categoría';

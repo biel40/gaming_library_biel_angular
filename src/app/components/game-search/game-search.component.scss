@@ -133,6 +133,23 @@
     animation: none;
   }
 
+  .manual-hint {
+    margin-bottom: 1.5rem;
+    color: #e0e0e0;
+    font-size: 0.9rem;
+    text-align: center;
+
+    button {
+      padding: 0.25rem;
+      background: none;
+      border: none;
+      color: #ff8a65;
+      font-weight: 500;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  }
+
   .search-results {
     margin-bottom: 1.5rem;
 

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { SupabaseService, Videogame } from '../../services/supabase/supabase.service';
 import { GameSearchComponent } from '../../components/game-search/game-search.component';
+import { ManualGameFormComponent } from '../../components/manual-game-form/manual-game-form.component';
 import { NotificationService } from '../../services/notification/notification.service';
 
 @Component({
@@ -13,6 +14,7 @@ import { NotificationService } from '../../services/notification/notification.se
   imports: [
     CommonModule,
     GameSearchComponent,
+    ManualGameFormComponent,
     RouterLink
   ]
 })
@@ -23,6 +25,9 @@ export class AddGameComponent implements OnInit {
 
   private _isReadOnlyUser = signal<boolean>(false);
   public readonly isReadOnlyUser = computed(() => this._isReadOnlyUser());
+
+  public readonly mode = signal<'search' | 'manual'>('search');
+  public readonly manualName = signal('');
 
   ngOnInit() {
     this.checkReadOnlyStatus();
@@ -40,6 +45,11 @@ export class AddGameComponent implements OnInit {
     } catch {
       this._isReadOnlyUser.set(false);
     }
+  }
+
+  public openManual(name: string): void {
+    this.manualName.set(name);
+    this.mode.set('manual');
   }
 
   public onGameSelected(gameData: Partial<Videogame>) {

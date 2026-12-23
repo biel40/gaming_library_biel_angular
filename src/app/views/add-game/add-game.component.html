@@ -7,12 +7,30 @@
     <div class="header-content">
       <div class="header-text">
         <h1>Añadir juego</h1>
-        <p>Busca y añade juegos a tu biblioteca personal. </p>
+        <p>Busca juegos o añádelos a mano a tu biblioteca personal.</p>
       </div>
     </div>
   </header>
 
   <div class="add-game-content">
-    <app-game-search (gameSelected)="onGameSelected($event)"></app-game-search>
+    <div class="mode-switch" role="group" aria-label="Cómo añadir el juego">
+      <button type="button" [class.active]="mode() === 'search'" [attr.aria-pressed]="mode() === 'search'"
+        (click)="mode.set('search')">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <span>Buscar</span>
+      </button>
+      <button type="button" [class.active]="mode() === 'manual'" [attr.aria-pressed]="mode() === 'manual'"
+        (click)="mode.set('manual')">
+        <span class="material-icons" aria-hidden="true">edit</span>
+        <span>Manual</span>
+      </button>
+    </div>
+
+    <div [hidden]="mode() !== 'search'">
+      <app-game-search (gameSelected)="onGameSelected($event)" (manualRequested)="openManual($event)"></app-game-search>
+    </div>
+    <div [hidden]="mode() !== 'manual'">
+      <app-manual-game-form [(name)]="manualName"></app-manual-game-form>
+    </div>
   </div>
 </div>

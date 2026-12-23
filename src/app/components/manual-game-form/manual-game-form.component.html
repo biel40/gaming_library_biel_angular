@@ -1,0 +1,71 @@
+<form class="manual-form" (ngSubmit)="save()">
+  <div class="form-header">
+    <h3>Añadir manualmente</h3>
+    <p>Para fangames, hacks, mods o cualquier juego que no aparezca en el buscador. Solo el nombre es obligatorio.</p>
+  </div>
+
+  <div class="form-body">
+    <div class="cover-preview">
+      <img [src]="coverPreview()" alt="Vista previa de la carátula" (error)="onCoverError()">
+    </div>
+
+    <div class="form-fields">
+      <div class="field field--full">
+        <label for="manual-name">Nombre *</label>
+        <input id="manual-name" name="name" type="text" [(ngModel)]="name" required maxlength="200" autocomplete="off"
+          placeholder="Pokémon Z">
+      </div>
+
+      <div class="field">
+        <label for="manual-platform">Plataforma</label>
+        <input id="manual-platform" name="platform" type="text" [(ngModel)]="platform" list="manual-platforms"
+          autocomplete="off" placeholder="PC">
+        <datalist id="manual-platforms">
+          @for (option of platformOptions; track option) {
+          <option [value]="option"></option>
+          }
+        </datalist>
+      </div>
+
+      <div class="field">
+        <label for="manual-genre">Género</label>
+        <input id="manual-genre" name="genre" type="text" [(ngModel)]="genre" list="manual-genres" autocomplete="off"
+          placeholder="RPG">
+        <datalist id="manual-genres">
+          @for (option of genreOptions; track option) {
+          <option [value]="option"></option>
+          }
+        </datalist>
+      </div>
+
+      <div class="field">
+        <label for="manual-release-date">Fecha de lanzamiento</label>
+        <input id="manual-release-date" name="releaseDate" type="date" [(ngModel)]="releaseDate">
+      </div>
+
+      <div class="field">
+        <label for="manual-image">URL de la carátula</label>
+        <input id="manual-image" name="imageUrl" type="url" [(ngModel)]="imageUrl" autocomplete="off"
+          placeholder="https://..." aria-describedby="manual-image-message" [attr.aria-invalid]="!isImageUrlValid()">
+        <p id="manual-image-message" class="field-message" aria-live="polite">
+          @if (!isImageUrlValid()) {
+          Escribe una URL completa que empiece por http:// o https://
+          } @else if (coverFailed()) {
+          No se puede cargar esta imagen. Comprueba que el enlace apunta directamente a ella.
+          }
+        </p>
+      </div>
+
+      <div class="field field--full">
+        <label for="manual-description">Descripción</label>
+        <textarea id="manual-description" name="description" rows="4" [(ngModel)]="description"
+          placeholder="De qué trata, quién lo ha creado..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="submit-btn" [disabled]="!canSave()">
+    <span class="material-icons" aria-hidden="true">library_add</span>
+    <span>{{ saving() ? 'Guardando...' : 'Guardar en biblioteca' }}</span>
+  </button>
+</form>

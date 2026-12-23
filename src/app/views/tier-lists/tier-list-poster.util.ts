@@ -1,5 +1,16 @@
 import { Videogame } from '../../services/supabase/supabase.service';
 import { AnnualTierList, TierId, TierRow } from './tier-list.models';
+import { loadCoverImages } from './tier-list-cover-loader.util';
+import { computeTierListStats } from './tier-list.utils';
+
+const FONT_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const MAX_CANVAS_PIXELS = 16_000_000;
+const WIDE_COVER_RATIO = 1.2;
+
+export interface TierListPoster {
+  readonly blob: Blob;
+  readonly missingCovers: readonly string[];
+}
 
 interface TierPalette {
   readonly from: string;
@@ -26,11 +37,11 @@ export function buildPosterFilename(list: AnnualTierList): string {
   return `${slug || `tier-list-${list.year}`}.png`;
 }
 
-export async function generateTierListPosterBlob(
+export async function generateTierListPoster(
   list: AnnualTierList,
   gamesById: ReadonlyMap<string, Videogame>,
   options?: { readonly ownerName?: string | null }
-): Promise<Blob> {
+): Promise<TierListPoster> {
   const activeRows = list.tiers
     .map(row => ({
       row,
@@ -46,13 +57,13 @@ export async function generateTierListPosterBlob(
 
   const width = 1200;
   const padX = 48;
-  const headerHeight = 168;
+  const headerHeight = 292;
   const footerHeight = 68;
   const rowGap = 18;
   const crestWidth = 152;
   const stagePad = 18;
   const tileW = 140;
-  const tileH = 176;
+  const tileH = 187;
   const tileGap = 14;
   const stageInnerWidth = width - padX * 2 - crestWidth - stagePad * 2;
   const colsPerRow = Math.max(1, Math.floor((stageInnerWidth + tileGap) / (tileW + tileGap)));
@@ -69,9 +80,9 @@ export async function generateTierListPosterBlob(
   const totalHeight = headerHeight + boardHeight + footerHeight;
 
   const canvas = document.createElement('canvas');
-  const scale = 2;
-  canvas.width = width * scale;
-  canvas.height = totalHeight * scale;
+  const scale = Math.min(2, Math.sqrt(MAX_CANVAS_PIXELS / (width * totalHeight)));
+  canvas.width = Math.floor(width * scale);
+  canvas.height = Math.floor(totalHeight * scale);
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -79,26 +90,30 @@ export async function generateTierListPosterBlob(
   }
   ctx.scale(scale, scale);
 
-  // Load images in parallel with CORS fallback
-  const imageCache = new Map<string, HTMLImageElement | null>();
-  const uniqueUrls = new Set<string>();
-  for (const item of rowLayouts) {
-    for (const game of item.games) {
-      if (game.image_url) uniqueUrls.add(game.image_url);
-    }
-  }
-  await Promise.all(
-    Array.from(uniqueUrls).map(async url => {
-      const img = await loadCorsImage(url);
-      imageCache.set(url, img);
-    })
+  const games = rowLayouts.flatMap(item => item.games);
+  const imageCache = await loadCoverImages(
+    games.map(game => game.image_url).filter((url): url is string => Boolean(url))
   );
+  const missingCovers = games
+    .filter(game => !game.image_url || !imageCache.get(game.image_url))
+    .map(game => game.name || 'Juego');
 
   drawBackdrop(ctx, width, totalHeight);
 
   const gotyGame = rowLayouts.find(r => r.row.id === 'S')?.games[0] ?? null;
-  const totalGames = rowLayouts.reduce((sum, r) => sum + r.games.length, 0);
-  drawHeader(ctx, width, list, gotyGame, options?.ownerName ?? null);
+  const stats = computeTierListStats(list, gamesById);
+  drawHeader(ctx, {
+    width,
+    height: headerHeight,
+    padX,
+    list,
+    gotyGame,
+    gotyImage: gotyGame?.image_url ? imageCache.get(gotyGame.image_url) ?? null : null,
+    ownerName: options?.ownerName ?? null,
+    totalGames: games.length,
+    averageScore: stats.averageScore,
+    segments: rowLayouts.map(item => ({ id: item.row.id, count: item.games.length }))
+  });
 
   let cursorY = headerHeight;
   for (const item of rowLayouts) {
@@ -120,9 +135,9 @@ export async function generateTierListPosterBlob(
     cursorY += item.height + rowGap;
   }
 
-  drawFooter(ctx, width, totalHeight, totalGames, list.year);
+  drawFooter(ctx, width, totalHeight, list.year);
 
-  return await new Promise<Blob>((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(blob => {
       if (blob) {
         resolve(blob);
@@ -131,6 +146,7 @@ export async function generateTierListPosterBlob(
       }
     }, 'image/png');
   });
+  return { blob, missingCovers };
 }
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number): void {
@@ -162,48 +178,132 @@ function drawGlowOrb(
 
 function drawHeader(
   ctx: CanvasRenderingContext2D,
-  width: number,
-  list: AnnualTierList,
-  gotyGame: Videogame | null,
-  ownerName: string | null
+  params: {
+    readonly width: number;
+    readonly height: number;
+    readonly padX: number;
+    readonly list: AnnualTierList;
+    readonly gotyGame: Videogame | null;
+    readonly gotyImage: HTMLImageElement | null;
+    readonly ownerName: string | null;
+    readonly totalGames: number;
+    readonly averageScore: number | null;
+    readonly segments: readonly { readonly id: TierId; readonly count: number }[];
+  }
 ): void {
-  ctx.textAlign = 'center';
+  const { width, height, padX, list, gotyGame, gotyImage, ownerName, totalGames, averageScore, segments } = params;
+  const coverW = 156;
+  const coverH = 208;
+  const coverX = width - padX - coverW;
+  const coverY = 40;
+  const textWidth = gotyGame ? coverX - padX - 44 : width - padX * 2;
+
+  if (gotyImage) {
+    drawHeroBackdrop(ctx, gotyImage, width, height);
+  }
+
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
 
   const kicker = ownerName
     ? `RANKING ANUAL · ${list.year} · ${ownerName.toUpperCase()}`
     : `GAMING LIBRARY · RANKING ANUAL ${list.year}`;
-  ctx.font = '800 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = `800 15px ${FONT_STACK}`;
   ctx.fillStyle = '#ffd700';
-  ctx.fillText(kicker, width / 2, 46);
+  ctx.fillText(truncateText(ctx, kicker, textWidth), padX, 56);
 
-  const titleGrad = ctx.createLinearGradient(width * 0.25, 0, width * 0.75, 0);
+  const titleGrad = ctx.createLinearGradient(padX, 0, padX + textWidth * 0.8, 0);
   titleGrad.addColorStop(0, '#ffffff');
   titleGrad.addColorStop(0.55, '#fff3b0');
   titleGrad.addColorStop(1, '#ff9f1c');
-  ctx.font = '900 42px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = `900 54px ${FONT_STACK}`;
   ctx.fillStyle = titleGrad;
-  ctx.fillText(truncateText(ctx, list.title, width - 140), width / 2, 92);
+  ctx.fillText(truncateText(ctx, list.title, textWidth), padX, 102);
 
-  if (gotyGame?.name) {
-    const label = `🏆 GOTY ${list.year}: ${gotyGame.name}`;
-    ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    const textW = Math.min(ctx.measureText(label).width, width - 220);
-    const pillW = textW + 34;
-    const pillH = 30;
-    const pillX = (width - pillW) / 2;
-    const pillY = 124;
-
-    roundedRect(ctx, pillX, pillY, pillW, pillH, 15);
-    ctx.fillStyle = 'rgba(255, 215, 0, 0.14)';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255, 215, 0, 0.5)';
-    ctx.stroke();
-
-    ctx.fillStyle = '#fff3b0';
-    ctx.fillText(truncateText(ctx, label, pillW - 24), width / 2, pillY + pillH / 2 + 0.5);
+  if (gotyGame) {
+    ctx.font = `800 13px ${FONT_STACK}`;
+    ctx.fillStyle = 'rgba(255, 215, 0, 0.85)';
+    ctx.fillText(`JUEGO DEL AÑO ${list.year}`, padX, 152);
+    ctx.font = `800 24px ${FONT_STACK}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(truncateText(ctx, gotyGame.name || 'Juego', textWidth), padX, 178);
   }
+
+  const summary = [totalGames === 1 ? '1 juego' : `${totalGames} juegos`];
+  if (averageScore !== null) summary.push(`Nota media ${averageScore}`);
+  ctx.font = `600 15px ${FONT_STACK}`;
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+  ctx.fillText(summary.join('  ·  '), padX, 212);
+
+  drawDistribution(ctx, padX, 230, textWidth, 18, segments);
+
+  if (gotyGame) {
+    drawGameTile(ctx, {
+      x: coverX,
+      y: coverY,
+      w: coverW,
+      h: coverH,
+      game: gotyGame,
+      img: gotyImage,
+      isGoty: true,
+      palette: TIER_PALETTES.S,
+      showTitle: !gotyImage
+    });
+  }
+}
+
+function drawHeroBackdrop(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  width: number,
+  height: number
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, width, height);
+  ctx.clip();
+  ctx.globalAlpha = 0.42;
+  drawBlurredCover(ctx, img, 0, 0, width, height);
+  ctx.globalAlpha = 1;
+  const fade = ctx.createLinearGradient(0, 0, 0, height);
+  fade.addColorStop(0, 'rgba(19, 22, 42, 0.35)');
+  fade.addColorStop(1, 'rgba(20, 24, 45, 1)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+function drawDistribution(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  segments: readonly { readonly id: TierId; readonly count: number }[]
+): void {
+  const gap = 4;
+  const minWidth = 26;
+  const total = segments.reduce((sum, segment) => sum + segment.count, 0);
+  const flexible = width - gap * (segments.length - 1) - minWidth * segments.length;
+  let cursor = x;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = `900 11px ${FONT_STACK}`;
+  for (const segment of segments) {
+    const palette = TIER_PALETTES[segment.id];
+    const segmentWidth = minWidth + (flexible * segment.count) / total;
+    const fill = ctx.createLinearGradient(cursor, y, cursor + segmentWidth, y);
+    fill.addColorStop(0, palette.from);
+    fill.addColorStop(1, palette.to);
+    roundedRect(ctx, cursor, y, segmentWidth, height, 6);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.fillStyle = palette.ink;
+    ctx.fillText(segment.id, cursor + segmentWidth / 2, y + height / 2 + 0.5);
+    cursor += segmentWidth + gap;
+  }
+  ctx.restore();
 }
 
 function drawTierRow(
@@ -256,7 +356,7 @@ function drawTierRow(
   // Metallic letter emblem
   const badgeSize = 62;
   const badgeX = x + (crestWidth - badgeSize) / 2;
-  const badgeY = y + Math.max(22, (height - 96) / 2);
+  const badgeY = y + (height - 92) / 2;
 
   roundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 16);
   const badgeGrad = ctx.createLinearGradient(badgeX, badgeY, badgeX + badgeSize, badgeY + badgeSize);
@@ -267,12 +367,12 @@ function drawTierRow(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = `900 34px ${FONT_STACK}`;
   ctx.fillStyle = palette.ink;
   ctx.fillText(row.id, badgeX + badgeSize / 2, badgeY + badgeSize / 2 + 1);
 
   // Tier label below badge
-  ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = `700 13px ${FONT_STACK}`;
   ctx.fillStyle = '#f8fafc';
   ctx.fillText(truncateText(ctx, row.label, crestWidth - 20), x + crestWidth / 2, badgeY + badgeSize + 22);
 
@@ -314,44 +414,51 @@ function drawGameTile(
     readonly img: HTMLImageElement | null;
     readonly isGoty: boolean;
     readonly palette: TierPalette;
+    readonly showTitle?: boolean;
   }
 ): void {
-  const { x, y, w, h, game, img, isGoty, palette } = params;
+  const { x, y, w, h, game, img, isGoty, palette, showTitle = true } = params;
 
   ctx.save();
   roundedRect(ctx, x, y, w, h, 12);
   ctx.clip();
 
   if (img) {
-    drawImageCover(ctx, img, x, y, w, h);
+    drawCoverArt(ctx, img, x, y, w, h);
   } else {
     const fallbackGrad = ctx.createLinearGradient(x, y, x + w, y + h);
     fallbackGrad.addColorStop(0, `rgba(${palette.rgb}, 0.34)`);
     fallbackGrad.addColorStop(1, '#15192d');
     ctx.fillStyle = fallbackGrad;
     ctx.fillRect(x, y, w, h);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.round(w * 0.32)}px ${FONT_STACK}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.fillText(getInitials(game.name), x + w / 2, y + h * 0.4);
   }
 
-  // Bottom vignette for readable title
-  const vignette = ctx.createLinearGradient(x, y + h * 0.42, x, y + h);
-  vignette.addColorStop(0, 'rgba(7, 9, 18, 0)');
-  vignette.addColorStop(0.6, 'rgba(7, 9, 18, 0.78)');
-  vignette.addColorStop(1, 'rgba(7, 9, 18, 0.96)');
-  ctx.fillStyle = vignette;
-  ctx.fillRect(x, y + h * 0.42, w, h * 0.58);
+  if (showTitle) {
+    const vignette = ctx.createLinearGradient(x, y + h * 0.42, x, y + h);
+    vignette.addColorStop(0, 'rgba(7, 9, 18, 0)');
+    vignette.addColorStop(0.6, 'rgba(7, 9, 18, 0.78)');
+    vignette.addColorStop(1, 'rgba(7, 9, 18, 0.96)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(x, y + h * 0.42, w, h * 0.58);
 
-  // Title (up to 2 lines)
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'bottom';
-  ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  const lines = wrapText(ctx, game.name || 'Juego', w - 16, 2);
-  lines.forEach((line, index) => {
-    const offsetFromBottom = (lines.length - 1 - index) * 16;
-    ctx.fillText(line, x + 8, y + h - 8 - offsetFromBottom);
-  });
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.font = `700 13px ${FONT_STACK}`;
+    ctx.fillStyle = '#ffffff';
+    const lines = wrapText(ctx, game.name || 'Juego', w - 16, 2);
+    lines.forEach((line, index) => {
+      const offsetFromBottom = (lines.length - 1 - index) * 16;
+      ctx.fillText(line, x + 8, y + h - 8 - offsetFromBottom);
+    });
+  }
 
-  if (isGoty) {
+  if (isGoty && showTitle) {
     roundedRect(ctx, x + 7, y + 7, 56, 20, 10);
     const goldGrad = ctx.createLinearGradient(x + 7, y + 7, x + 63, y + 27);
     goldGrad.addColorStop(0, '#fff6c2');
@@ -362,7 +469,7 @@ function drawGameTile(
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.font = `800 10px ${FONT_STACK}`;
     ctx.fillStyle = '#2b1800';
     ctx.fillText('★ GOTY', x + 35, y + 17.5);
   }
@@ -381,15 +488,64 @@ function drawFooter(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  totalGames: number,
   year: number
 ): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = `600 13px ${FONT_STACK}`;
   ctx.fillStyle = 'rgba(203, 213, 225, 0.58)';
-  const label = totalGames === 1 ? '1 juego clasificado' : `${totalGames} juegos clasificados`;
-  ctx.fillText(`Gaming Library · Tier List ${year} · ${label}`, width / 2, height - 30);
+  ctx.fillText(`Gaming Library · Tier List ${year}`, width / 2, height - 30);
+}
+
+function drawCoverArt(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const ratio = img.naturalWidth / img.naturalHeight;
+  if (ratio <= WIDE_COVER_RATIO) {
+    drawImageCover(ctx, img, x, y, w, h);
+    return;
+  }
+
+  drawBlurredCover(ctx, img, x, y, w, h);
+  const artH = Math.max(w / ratio, h * 0.6);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y + (h - artH) * 0.4, w, artH);
+  ctx.clip();
+  drawImageCover(ctx, img, x, y + (h - artH) * 0.4, w, artH);
+  ctx.restore();
+}
+
+function drawBlurredCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const thumb = document.createElement('canvas');
+  thumb.width = 24;
+  thumb.height = Math.max(1, Math.round((24 * h) / w));
+  const thumbCtx = thumb.getContext('2d');
+  if (!thumbCtx) return;
+  thumbCtx.imageSmoothingQuality = 'high';
+  drawImageCover(thumbCtx, img, 0, 0, thumb.width, thumb.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(thumb, x, y, w, h);
+  ctx.restore();
+}
+
+function getInitials(name: string | undefined): string {
+  const words = (name ?? '').match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('') || '?';
 }
 
 function drawImageCover(
@@ -455,7 +611,7 @@ function wrapText(
   const lines: string[] = [];
   let current = '';
 
-  for (const word of words) {
+  for (const [index, word] of words.entries()) {
     const candidate = current ? `${current} ${word}` : word;
     if (ctx.measureText(candidate).width <= maxWidth) {
       current = candidate;
@@ -463,7 +619,7 @@ function wrapText(
       if (current) {
         lines.push(current);
         if (lines.length === maxLines - 1) {
-          const rest = words.slice(words.indexOf(word)).join(' ');
+          const rest = words.slice(index).join(' ');
           lines.push(truncateText(ctx, rest, maxWidth));
           return lines;
         }
@@ -474,24 +630,4 @@ function wrapText(
 
   if (current) lines.push(current);
   return lines.slice(0, maxLines);
-}
-
-function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timer = setTimeout(() => {
-      resolve(null);
-    }, 4000);
-
-    img.onload = () => {
-      clearTimeout(timer);
-      resolve(img);
-    };
-    img.onerror = () => {
-      clearTimeout(timer);
-      resolve(null);
-    };
-    img.src = url;
-  });
 }

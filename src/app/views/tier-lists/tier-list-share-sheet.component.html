@@ -90,15 +90,41 @@
         </div>
       </div>
 
+      <div class="poster-preview" [class.is-loading]="!posterUrl() && !posterFailed()" aria-live="polite">
+        @if (posterUrl(); as url) {
+        <a class="poster-preview-link" [href]="url" target="_blank" rel="noopener"
+          title="Ver la imagen a tamaño completo">
+          <img [src]="url" [alt]="'Vista previa de ' + tierList().title">
+          <span class="poster-preview-zoom" aria-hidden="true">
+            <span class="material-icons">zoom_in</span>
+          </span>
+        </a>
+        } @else if (posterFailed()) {
+        <span class="material-icons" aria-hidden="true">broken_image</span>
+        <span>No se pudo preparar la imagen</span>
+        <button type="button" class="poster-retry-btn" (click)="refreshPoster()">Reintentar</button>
+        } @else {
+        <span class="poster-spinner" aria-hidden="true"></span>
+        <span>Preparando carátulas…</span>
+        }
+      </div>
+
+      @if (missingCovers().length > 0) {
+      <div class="share-notice share-notice--covers">
+        <span>Sin carátula disponible: {{ missingCovers().join(', ') }}.</span>
+        <button type="button" class="poster-retry-btn" (click)="refreshPoster()">Reintentar</button>
+      </div>
+      }
+
       <div class="share-card-actions">
         @if (canNativeShare()) {
-        <button type="button" class="action-btn action-btn--secondary" [disabled]="exportingImage()"
+        <button type="button" class="action-btn action-btn--primary" [disabled]="exportingImage() || posterFailed()"
           (click)="exportPosterImage(true)">
           <span class="material-icons">{{ exportingImage() ? 'hourglass_top' : 'send' }}</span>
           <span>{{ exportingImage() ? 'Generando…' : 'Enviar imagen' }}</span>
         </button>
         }
-        <button type="button" class="action-btn action-btn--secondary" [disabled]="exportingImage()"
+        <button type="button" class="action-btn action-btn--secondary" [disabled]="exportingImage() || posterFailed()"
           (click)="exportPosterImage(false)">
           <span class="material-icons">{{ exportingImage() ? 'hourglass_top' : 'download' }}</span>
           <span>{{ exportingImage() ? 'Generando…' : 'Descargar PNG' }}</span>

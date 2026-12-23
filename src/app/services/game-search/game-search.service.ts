@@ -4,7 +4,7 @@ import { from, map, Observable } from 'rxjs';
 import { EdgeFunctionResponse, SupabaseService } from '../supabase/supabase.service';
 
 const IGDB_COVER_BASE_URL = 'https://images.igdb.com/igdb/image/upload/t_cover_big';
-const FALLBACK_COVER_URL = '/assets/images/game-cover-placeholder.svg';
+export const FALLBACK_COVER_URL = '/assets/images/game-cover-placeholder.svg';
 
 interface IgdbNamedEntity {
   readonly id: number;

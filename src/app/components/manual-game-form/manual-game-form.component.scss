@@ -1,0 +1,156 @@
+$accent-color: #ff5722;
+$text-color: #e0e0e0;
+$surface: rgba(255, 255, 255, 0.05);
+$border-color: rgba(255, 255, 255, 0.1);
+
+.manual-form {
+  padding: 1.5rem;
+  background: $surface;
+  border-radius: 12px;
+}
+
+.form-header {
+  margin-bottom: 1.5rem;
+
+  h3 {
+    margin: 0 0 0.5rem;
+    color: $accent-color;
+    font-size: 1.5rem;
+  }
+
+  p {
+    color: $text-color;
+    font-size: 0.9rem;
+    opacity: 0.8;
+  }
+}
+
+.form-body {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.cover-preview img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+}
+
+.form-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+
+  &--full {
+    grid-column: 1 / -1;
+  }
+
+  label {
+    color: $text-color;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: $surface;
+    border: 1px solid $border-color;
+    border-radius: 8px;
+    color: $text-color;
+    color-scheme: dark;
+    font-size: 1rem;
+    transition: border-color 0.2s, background-color 0.2s;
+
+    &:hover {
+      border-color: rgba($accent-color, 0.5);
+    }
+
+    &:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.1);
+      border-color: $accent-color;
+      box-shadow: 0 0 0 2px rgba($accent-color, 0.25);
+    }
+
+    &::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+  }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.field-message {
+  color: #ff8a80;
+  font-size: 0.8rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.submit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin: 1.5rem 0 0 auto;
+  padding: 0.75rem 1.5rem;
+  background: #4caf50;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s;
+
+  &:hover:not(:disabled) {
+    background: #43a047;
+  }
+
+  &:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+@media (max-width: 640px) {
+  .manual-form {
+    padding: 1rem;
+  }
+
+  .form-body,
+  .form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-preview {
+    width: 130px;
+    margin: 0 auto;
+  }
+
+  .submit-btn {
+    width: 100%;
+  }
+}

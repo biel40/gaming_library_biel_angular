@@ -22,6 +22,7 @@ export class GameSearchComponent implements OnInit {
   private readonly _cdr = inject(ChangeDetectorRef);
 
   @Output() public gameSelected = new EventEmitter<Partial<Videogame>>();
+  @Output() public manualRequested = new EventEmitter<string>();
 
   private _isReadOnlyUser = signal<boolean>(false);
   public readonly isReadOnlyUser = computed(() => this._isReadOnlyUser());
@@ -75,6 +76,10 @@ export class GameSearchComponent implements OnInit {
   public selectGame(game: GameSearchResult): void {
     this.selectedGame = game;
     this.gameSelected.emit(this.toVideogame(game));
+  }
+
+  public requestManual(): void {
+    this.manualRequested.emit(this.searchQuery.trim());
   }
 
   public clearSelection(): void {

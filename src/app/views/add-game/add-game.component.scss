@@ -102,6 +102,49 @@ $transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   margin: 0 auto;
 }
 
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  background: $bg-card;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: $text-muted;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+
+    &:hover {
+      color: $text-color;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $accent-light;
+    }
+
+    &.active {
+      background: rgba($accent-color, 0.2);
+      color: $accent-light;
+    }
+  }
+
+  .material-icons {
+    font-size: 1.2rem;
+  }
+}
+
 // Responsive
 @media (max-width: 480px) {
   .header-content {

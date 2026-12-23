@@ -1,11 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -13,7 +16,7 @@ import { Videogame } from '../../services/supabase/supabase.service';
 import { AnnualTierList } from './tier-list.models';
 import { TierListStorageService } from './tier-list-storage.service';
 import { formatTierListAsText } from './tier-list.utils';
-import { buildPosterFilename, generateTierListPosterBlob } from './tier-list-poster.util';
+import { buildPosterFilename, generateTierListPoster, TierListPoster } from './tier-list-poster.util';
 
 @Component({
   selector: 'app-tier-list-share-sheet',
@@ -39,9 +42,36 @@ export class TierListShareSheetComponent {
   private readonly _exportingImage = signal<boolean>(false);
   private readonly _linkMigrationMissing = signal<boolean>(false);
 
+  private readonly _poster = signal<TierListPoster | null>(null);
+  private readonly _posterUrl = signal<string | null>(null);
+  private readonly _posterFailed = signal<boolean>(false);
+  private _posterRequest = 0;
+  private _posterTask: Promise<TierListPoster | null> | null = null;
+
   public readonly togglingPublic = this._togglingPublic.asReadonly();
   public readonly exportingImage = this._exportingImage.asReadonly();
   public readonly linkMigrationMissing = this._linkMigrationMissing.asReadonly();
+
+  public readonly posterUrl = this._posterUrl.asReadonly();
+  public readonly posterFailed = this._posterFailed.asReadonly();
+  public readonly missingCovers = computed<readonly string[]>(() => this._poster()?.missingCovers ?? []);
+
+  private readonly _posterKey = computed<string>(() => {
+    const list = this.tierList();
+    const games = this.gamesById();
+    return JSON.stringify([
+      list.year,
+      list.title,
+      list.tiers.map(row => [
+        row.id,
+        row.label,
+        row.gameIds.map(id => {
+          const game = games.get(id);
+          return [id, game?.name, game?.image_url, game?.score, game?.hall_of_fame];
+        })
+      ])
+    ]);
+  });
 
   public readonly isPublic = computed<boolean>(() => Boolean(this.tierList().isPublic));
 
@@ -54,6 +84,22 @@ export class TierListShareSheetComponent {
   public readonly canNativeShare = computed<boolean>(
     () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   );
+
+  public constructor() {
+    effect(() => {
+      this._posterKey();
+      untracked(() => this.refreshPoster());
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      this._posterRequest++;
+      this.replacePoster(null);
+    });
+  }
+
+  public refreshPoster(): void {
+    this._posterTask = this.renderPoster();
+  }
 
   public close(): void {
     this.dismissed.emit();
@@ -117,7 +163,9 @@ export class TierListShareSheetComponent {
 
     this._exportingImage.set(true);
     try {
-      const blob = await generateTierListPosterBlob(list, this.gamesById());
+      const poster = this._poster() ?? (await this._posterTask);
+      if (!poster) throw new Error('Poster is not available');
+      const { blob } = poster;
       const filename = buildPosterFilename(list);
 
       if (preferNativeShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -159,6 +207,30 @@ export class TierListShareSheetComponent {
       summary = `${summary}\n\n🔗 ${url}`;
     }
     await this.copyText(summary, 'Resumen copiado al portapapeles');
+  }
+
+  private async renderPoster(): Promise<TierListPoster | null> {
+    const request = ++this._posterRequest;
+    this._posterFailed.set(false);
+    this.replacePoster(null);
+    try {
+      const poster = await generateTierListPoster(this.tierList(), this.gamesById());
+      if (request !== this._posterRequest) return null;
+      this.replacePoster(poster);
+      return poster;
+    } catch (err: unknown) {
+      if (request !== this._posterRequest) return null;
+      console.error('Error rendering tier list poster:', err);
+      this._posterFailed.set(true);
+      return null;
+    }
+  }
+
+  private replacePoster(poster: TierListPoster | null): void {
+    const previousUrl = this._posterUrl();
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    this._poster.set(poster);
+    this._posterUrl.set(poster ? URL.createObjectURL(poster.blob) : null);
   }
 
   private async updatePublicFlag(isPublic: boolean): Promise<AnnualTierList | null> {

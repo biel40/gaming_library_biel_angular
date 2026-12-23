@@ -21,7 +21,7 @@ import {
   getTierDefinition,
   normalizeTierRows
 } from './tier-list.utils';
-import { buildPosterFilename, generateTierListPosterBlob } from './tier-list-poster.util';
+import { buildPosterFilename, generateTierListPoster } from './tier-list-poster.util';
 
 const THEME_STORAGE_KEY = 'gaming-library-theme';
 
@@ -173,7 +173,7 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
 
     this._exportingImage.set(true);
     try {
-      const blob = await generateTierListPosterBlob(list, this.gamesById(), {
+      const { blob, missingCovers } = await generateTierListPoster(list, this.gamesById(), {
         ownerName: this._ownerName()
       });
       const url = URL.createObjectURL(blob);
@@ -184,7 +184,11 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      this._notificationService.success('Imagen descargada');
+      if (missingCovers.length > 0) {
+        this._notificationService.info(`Imagen descargada, sin carátula para: ${missingCovers.join(', ')}`);
+      } else {
+        this._notificationService.success('Imagen descargada');
+      }
     } catch (err: unknown) {
       console.error('Error exporting shared tier list poster:', err);
       this._notificationService.error('No se pudo generar la imagen');

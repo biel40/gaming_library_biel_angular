@@ -35,6 +35,13 @@
   </div>
   }
 
+  @if (hasSearched && !isLoading) {
+  <p class="manual-hint">
+    ¿No está el juego que buscas?
+    <button type="button" (click)="requestManual()">Añádelo manualmente</button>
+  </p>
+  }
+
   @if (searchResults.length > 0) {
   <div class="search-results">
     <h4>Resultados de búsqueda</h4>

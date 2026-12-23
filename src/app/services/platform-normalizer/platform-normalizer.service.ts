@@ -137,6 +137,10 @@ export class PlatformNormalizerService {
         }
     ];
 
+    public getPlatformOptions(): string[] {
+        return this.platformMappings.map(mapping => mapping.normalized);
+    }
+
     normalizePlatform(platform: string | undefined | null): string {
         if (!platform) {
             return 'Desconocida';
