@@ -1,5 +1,3 @@
-@use '../dashboard/styles/variables' as vars;
-
 @keyframes sheetSlideUp {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
@@ -33,7 +31,7 @@
     font-family: inherit;
 
     &:focus-visible {
-      outline: 2px solid vars.$accent-gold;
+      outline: 2px solid var(--gold);
       outline-offset: 2px;
     }
   }
@@ -45,7 +43,7 @@
   overflow-y: auto;
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(165deg, #1d2238 0%, #14182b 60%, #101322 100%);
+  background: var(--surface);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   color: #f8fafc;
   padding: 1.15rem 1.2rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
@@ -94,7 +92,7 @@
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: vars.$accent-gold;
+  color: var(--gold);
   margin-bottom: 0.15rem;
 }
 
@@ -127,10 +125,8 @@
   gap: 0.7rem;
 
   &--highlight {
-    border-color: rgba(255, 215, 0, 0.36);
-    background:
-      radial-gradient(ellipse 80% 70% at 0% 0%, rgba(255, 215, 0, 0.12), transparent 65%),
-      rgba(255, 255, 255, 0.05);
+    background: var(--page);
+    border-color: var(--stroke);
   }
 
   &--compact {
@@ -153,11 +149,10 @@
   justify-content: center;
   flex-shrink: 0;
 
-  .material-icons { font-size: 1.2rem; }
+  background: var(--raised);
+  color: var(--secondary);
 
-  &--gold { background: rgba(255, 215, 0, 0.16); color: #ffd700; }
-  &--violet { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
-  &--cyan { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+  .material-icons { font-size: 1.2rem; }
 }
 
 .share-card-copy {
@@ -190,12 +185,12 @@
   transition: background 0.2s ease, border-color 0.2s ease;
 
   &.is-on {
-    background: linear-gradient(135deg, #ffd700, #ff9f1c);
+    background: var(--ink);
     border-color: transparent;
 
     .toggle-knob {
       transform: translateX(20px);
-      background: #2b1800;
+      background: var(--page);
     }
   }
 
@@ -262,7 +257,7 @@
   flex-shrink: 0;
 
   .material-icons { font-size: 0.95rem; }
-  &:hover { background: rgba(255, 215, 0, 0.2); color: vars.$accent-gold; }
+  &:hover { background: rgba(230, 195, 130, 0.2); color: var(--gold); }
 }
 
 .share-card-actions {
@@ -290,9 +285,9 @@
   &:active:not(:disabled) { transform: scale(0.98); }
 
   &--primary {
-    border: 1px solid rgba(255, 236, 153, 0.5);
-    background: linear-gradient(135deg, #ffd700 0%, #ff9f1c 60%, #ff5722 100%);
-    color: #211300;
+    border: 1px solid var(--stroke);
+    background: var(--ink);
+    color: var(--page);
   }
 
   &--secondary {
@@ -364,7 +359,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid vars.$accent-gold;
+    outline: 2px solid var(--gold);
     outline-offset: -2px;
   }
 }
@@ -389,8 +384,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  border: 3px solid rgba(255, 215, 0, 0.22);
-  border-top-color: vars.$accent-gold;
+  border: 3px solid rgba(230, 195, 130, 0.22);
+  border-top-color: var(--gold);
   animation: posterSpin 0.8s linear infinite;
 }
 
@@ -425,7 +420,7 @@
   .sheet-handle { background: rgba(15, 23, 42, 0.18); }
   .share-kicker { color: #b45309; }
   .close-btn { background: rgba(15, 23, 42, 0.06); border-color: rgba(15, 23, 42, 0.1); color: #1a1a2e; }
-  .share-card { background: #f8fafc; border-color: rgba(15, 23, 42, 0.1); &--highlight { background: #fffbeb; border-color: rgba(217, 119, 6, 0.35); } }
+  .share-card { background: #f8fafc; border-color: rgba(15, 23, 42, 0.1); }
   .share-card-copy p { color: rgba(26, 26, 46, 0.62); }
   .toggle-switch:not(.is-on) { background: rgba(15, 23, 42, 0.14); border-color: rgba(15, 23, 42, 0.18); }
   .url-preview-row { background: #ffffff; border-color: rgba(15, 23, 42, 0.12); }

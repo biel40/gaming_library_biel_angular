@@ -69,7 +69,7 @@ export class TierListShareSheetComponent {
         row.label,
         row.gameIds.map(id => {
           const game = games.get(id);
-          return [id, game?.name, game?.image_url, game?.score, game?.hall_of_fame];
+          return [id, game?.name, game?.image_url, game?.hall_of_fame];
         })
       ])
     ]);

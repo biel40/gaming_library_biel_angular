@@ -19,13 +19,13 @@ import {
   AnnualTierList,
   CardDensity,
   PickerFilterMode,
-  TIER_DEFINITIONS,
   TIER_ORDER,
-  TierDefinition,
   TierId,
   TierRow
 } from './tier-list.models';
 import { TierListStorageService } from './tier-list-storage.service';
+import { formatPosterSummary, TIER_COLORS } from './tier-list-poster.util';
+import { TierPosterCoverComponent } from './tier-poster-cover.component';
 import { AnnualHoursEditorComponent } from './annual-hours-editor.component';
 import { TierListShareSheetComponent } from './tier-list-share-sheet.component';
 import {
@@ -37,7 +37,6 @@ import {
   formatTierListAsText,
   getRankedGameIdSet,
   getReleaseYear,
-  getTierDefinition,
   removeGameFromTierList,
   reorderGameInTier,
   updateTierLabel
@@ -58,6 +57,7 @@ const DEFAULT_YEAR = new Date().getFullYear();
     FormsModule,
     RouterModule,
     GameCardComponent,
+    TierPosterCoverComponent,
     AnnualHoursEditorComponent,
     TierListShareSheetComponent
   ]
@@ -76,7 +76,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
   private readonly _cardDensity = signal<CardDensity>(this.readStoredDensity());
   private readonly _presentationMode = signal<boolean>(true);
-  private readonly _telemetryExpanded = signal<boolean>(!this.isMobileViewport());
+  private readonly _telemetryExpanded = signal<boolean>(false);
 
   private readonly _libraryGames = signal<Videogame[]>([]);
   readonly libraryGames = this._libraryGames.asReadonly();
@@ -112,7 +112,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _dragOverTierId = signal<TierId | null>(null);
   private readonly _dragOverGameId = signal<string | null>(null);
 
-  public readonly tierDefinitions: readonly TierDefinition[] = TIER_DEFINITIONS;
   public readonly tierOrder: readonly TierId[] = TIER_ORDER;
   public readonly currentYear: number = DEFAULT_YEAR;
 
@@ -188,6 +187,12 @@ export class TierListsComponent implements OnInit, OnDestroy {
       this._genreNormalizer.normalizeGenre(genre)
     )
   );
+
+  public readonly tierColors = TIER_COLORS;
+  public readonly summary = computed(() => {
+    const list = this.activeTierList();
+    return list ? formatPosterSummary(list.title, list.year, this.stats().totalRanked, null) : '';
+  });
 
   public readonly gotyGame = computed<Videogame | null>(() => {
     const gotyId = this.stats().gotyGameId;
@@ -320,14 +325,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
       }
     }
     return count;
-  }
-
-  public getTierSubtitle(tierId: TierId): string {
-    return getTierDefinition(tierId).subtitle;
-  }
-
-  public getTierIcon(tierId: TierId): string {
-    return getTierDefinition(tierId).icon;
   }
 
   public getGameTierId(gameId: string | undefined): TierId | null {
@@ -811,11 +808,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
         return 'full';
       }
     }
-    return this.isMobileViewport() ? 'poster' : 'full';
-  }
-
-  private isMobileViewport(): boolean {
-    return typeof window !== 'undefined' && window.innerWidth <= 767;
+    return 'poster';
   }
 
   private applyThemeClasses(isLight: boolean): void {

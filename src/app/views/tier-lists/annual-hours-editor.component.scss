@@ -1,5 +1,3 @@
-@use '../dashboard/styles/variables' as vars;
-
 @keyframes sheetSlideUp {
   from {
     opacity: 0;
@@ -20,7 +18,7 @@ dialog {
   max-height: min(90dvh, 820px);
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(165deg, #1d2238 0%, #14182b 60%, #101322 100%);
+  background: var(--surface);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   color: #f8fafc;
   color-scheme: dark;
@@ -100,7 +98,7 @@ dialog {
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: vars.$accent-gold;
+  color: var(--gold);
   margin-bottom: 0.22rem;
 }
 
@@ -171,11 +169,11 @@ h2 {
 
   &:focus-within {
     background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 215, 0, 0.65);
-    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.14);
+    border-color: rgba(230, 195, 130, 0.65);
+    box-shadow: 0 0 0 3px rgba(230, 195, 130, 0.14);
 
     .search-icon {
-      color: vars.$accent-gold;
+      color: var(--gold);
     }
   }
 }
@@ -274,13 +272,13 @@ h2 {
   }
 
   &.active {
-    background: rgba(255, 215, 0, 0.2);
-    border-color: rgba(255, 215, 0, 0.78);
-    color: #fff3b0;
+    background: rgba(230, 195, 130, 0.2);
+    border-color: rgba(230, 195, 130, 0.78);
+    color: var(--ink);
   }
 
   &:focus-within {
-    outline: 2px solid vars.$accent-gold;
+    outline: 2px solid var(--gold);
     outline-offset: 2px;
   }
 }
@@ -303,13 +301,13 @@ h2 {
 
   .material-icons {
     font-size: 1.05rem;
-    color: vars.$accent-gold;
+    color: var(--gold);
   }
 
   &:hover:enabled {
-    background: rgba(255, 215, 0, 0.14);
-    border-color: rgba(255, 215, 0, 0.5);
-    color: #fff3b0;
+    background: rgba(230, 195, 130, 0.14);
+    border-color: rgba(230, 195, 130, 0.5);
+    color: var(--ink);
   }
 
   &:disabled {
@@ -379,8 +377,8 @@ h2 {
   }
 
   &.changed {
-    background: rgba(255, 215, 0, 0.085);
-    border-color: rgba(255, 215, 0, 0.36);
+    background: rgba(230, 195, 130, 0.085);
+    border-color: rgba(230, 195, 130, 0.36);
   }
 
   &.invalid {
@@ -463,8 +461,8 @@ h2 {
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 
   &:focus-within {
-    border-color: rgba(255, 215, 0, 0.7);
-    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.14);
+    border-color: rgba(230, 195, 130, 0.7);
+    box-shadow: 0 0 0 3px rgba(230, 195, 130, 0.14);
   }
 
   &.is-invalid {
@@ -512,14 +510,14 @@ h2 {
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 
   &:hover:enabled {
-    background: rgba(255, 215, 0, 0.15);
-    border-color: rgba(255, 215, 0, 0.55);
-    color: #fff3b0;
+    background: rgba(230, 195, 130, 0.15);
+    border-color: rgba(230, 195, 130, 0.55);
+    color: var(--ink);
   }
 
   &.is-undo {
-    background: rgba(255, 215, 0, 0.14);
-    border-color: rgba(255, 215, 0, 0.42);
+    background: rgba(230, 195, 130, 0.14);
+    border-color: rgba(230, 195, 130, 0.42);
     color: #ffe894;
   }
 
@@ -605,8 +603,8 @@ h2 {
   flex-shrink: 0;
 
   &--pending {
-    background: vars.$accent-gold;
-    box-shadow: 0 0 8px rgba(255, 215, 0, 0.7);
+    background: var(--gold);
+    box-shadow: 0 0 8px rgba(230, 195, 130, 0.7);
   }
 
   &--saving {
@@ -646,9 +644,9 @@ h2 {
   height: 42px;
   padding: 0 1.25rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 236, 153, 0.5);
-  background: linear-gradient(135deg, #ffd700 0%, #ff9f1c 100%);
-  color: #241400;
+  border: 1px solid var(--stroke);
+  background: var(--ink);
+  color: var(--page);
   font-size: 0.9rem;
   font-weight: 800;
   display: inline-flex;
@@ -656,7 +654,6 @@ h2 {
   justify-content: center;
   gap: 0.45rem;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(255, 180, 0, 0.22);
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 
   .material-icons {
@@ -665,7 +662,6 @@ h2 {
 
   &:hover:enabled {
     transform: translateY(-1px);
-    box-shadow: 0 10px 24px rgba(255, 180, 0, 0.32);
   }
 
   &:disabled {

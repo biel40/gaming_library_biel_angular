@@ -12,17 +12,19 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { GameCardComponent } from '../../components/game-card/game-card.component';
 import { GameSearchService } from '../../services/game-search/game-search.service';
-import { GenreNormalizerService } from '../../services/genre-normalizer/genre-normalizer.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PublicTierListPayload, SupabaseService, Videogame } from '../../services/supabase/supabase.service';
-import { AnnualTierList, CardDensity, TierId, TierRow } from './tier-list.models';
+import { AnnualTierList, CardDensity, TierId } from './tier-list.models';
+import { findGameTier, normalizeTierRows } from './tier-list.utils';
 import {
-  computeTierListStats,
-  findGameTier,
-  getTierDefinition,
-  normalizeTierRows
-} from './tier-list.utils';
-import { buildPosterFilename, generateTierListPoster } from './tier-list-poster.util';
+  buildPosterFilename,
+  formatPosterSummary,
+  generateTierListPoster,
+  getInitials,
+  getPosterRows,
+  TIER_COLORS
+} from './tier-list-poster.util';
+import { TierPosterCoverComponent } from './tier-poster-cover.component';
 
 const THEME_STORAGE_KEY = 'gaming-library-theme';
 
@@ -32,13 +34,12 @@ const THEME_STORAGE_KEY = 'gaming-library-theme';
   styleUrls: ['./shared-tier-list.component.scss'],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, GameCardComponent]
+  imports: [CommonModule, RouterModule, GameCardComponent, TierPosterCoverComponent]
 })
 export class SharedTierListComponent implements OnInit, OnDestroy {
   private readonly _route = inject(ActivatedRoute);
   private readonly _supabaseService = inject(SupabaseService);
   private readonly _gameSearch = inject(GameSearchService);
-  private readonly _genreNormalizer = inject(GenreNormalizerService);
   private readonly _notificationService = inject(NotificationService);
 
   private readonly _loading = signal<boolean>(true);
@@ -47,12 +48,10 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
   private readonly _exportingImage = signal<boolean>(false);
 
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
-  private readonly _cardDensity = signal<CardDensity>(this.isMobileViewport() ? 'poster' : 'full');
-  private readonly _telemetryExpanded = signal<boolean>(!this.isMobileViewport());
+  private readonly _cardDensity = signal<CardDensity>('poster');
 
   private readonly _tierList = signal<AnnualTierList | null>(null);
   private readonly _ownerName = signal<string | null>(null);
-  private readonly _ownerAvatar = signal<string | null>(null);
   private readonly _games = signal<Videogame[]>([]);
   private readonly _previewGame = signal<Videogame | null>(null);
 
@@ -63,13 +62,11 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
 
   public readonly theme = this._theme.asReadonly();
   public readonly isLightTheme = computed(() => this._theme() === 'light');
-  public readonly cardDensity = this._cardDensity.asReadonly();
   public readonly isPosterView = computed(() => this._cardDensity() === 'poster');
-  public readonly telemetryExpanded = this._telemetryExpanded.asReadonly();
 
   public readonly tierList = this._tierList.asReadonly();
-  public readonly ownerName = this._ownerName.asReadonly();
-  public readonly ownerAvatar = this._ownerAvatar.asReadonly();
+  public readonly tierColors = TIER_COLORS;
+  public readonly getInitials = getInitials;
   public readonly previewGame = this._previewGame.asReadonly();
 
   public readonly gamesById = computed<ReadonlyMap<string, Videogame>>(() => {
@@ -82,23 +79,21 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
     return map;
   });
 
-  public readonly visibleTiers = computed<readonly TierRow[]>(() => {
+  public readonly visibleTiers = computed(() => {
     const list = this._tierList();
-    if (!list) return [];
-    return list.tiers.filter(row => this.getGamesForTier(row).length > 0);
+    return list ? getPosterRows(list, this.gamesById()) : [];
   });
 
-  public readonly stats = computed(() =>
-    computeTierListStats(this._tierList(), this.gamesById(), genre =>
-      this._genreNormalizer.normalizeGenre(genre)
-    )
+  public readonly summary = computed(() => {
+    const list = this._tierList();
+    if (!list) return '';
+    const count = this.visibleTiers().reduce((sum, entry) => sum + entry.games.length, 0);
+    return formatPosterSummary(list.title, list.year, count, this._ownerName());
+  });
+
+  public readonly gotyGame = computed(() =>
+    this.visibleTiers().find(entry => entry.row.id === 'S')?.games[0]
   );
-
-  public readonly gotyGame = computed<Videogame | null>(() => {
-    const gotyId = this.stats().gotyGameId;
-    if (!gotyId) return null;
-    return this.gamesById().get(gotyId) ?? null;
-  });
 
   public readonly previewGameTier = computed<TierId | null>(() => {
     const game = this._previewGame();
@@ -122,30 +117,8 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
     }
   }
 
-  public getGamesForTier(row: TierRow): Videogame[] {
-    const map = this.gamesById();
-    const games: Videogame[] = [];
-    for (const id of row.gameIds) {
-      const game = map.get(id);
-      if (game) games.push(game);
-    }
-    return games;
-  }
-
-  public getTierIcon(tierId: TierId): string {
-    return getTierDefinition(tierId).icon;
-  }
-
-  public getTierSubtitle(tierId: TierId): string {
-    return getTierDefinition(tierId).subtitle;
-  }
-
   public setCardDensity(density: CardDensity): void {
     this._cardDensity.set(density);
-  }
-
-  public toggleTelemetry(): void {
-    this._telemetryExpanded.update(value => !value);
   }
 
   public toggleTheme(): void {
@@ -240,7 +213,6 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
     });
 
     this._ownerName.set(payload.owner?.name?.trim() || null);
-    this._ownerAvatar.set(payload.owner?.image_url?.trim() || null);
 
     const mappedGames: Videogame[] = (payload.games ?? []).map(item => ({
       id: String(item.id),
@@ -261,10 +233,6 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
   private readStoredTheme(): 'dark' | 'light' {
     if (typeof localStorage === 'undefined') return 'dark';
     return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
-  }
-
-  private isMobileViewport(): boolean {
-    return typeof window !== 'undefined' && window.innerWidth <= 767;
   }
 
   private applyThemeClasses(isLight: boolean): void {

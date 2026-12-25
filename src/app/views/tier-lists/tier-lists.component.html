@@ -1,156 +1,47 @@
-<div class="tier-lists-page"
-  [class.light-theme]="isLightTheme()"
-  [class.presentation-mode]="presentationMode()">
-
-  <div class="ambient-stage" aria-hidden="true">
-    <span class="ambient-orb orb-gold"></span>
-    <span class="ambient-orb orb-crimson"></span>
-    <span class="ambient-orb orb-violet"></span>
-    <span class="ambient-grid"></span>
-  </div>
-
-  @if (presentationMode()) {
-  <div class="presentation-bar">
-    <div class="presentation-lead">
-      <a routerLink="/dashboard" class="icon-btn back-btn" title="Volver al Dashboard" aria-label="Volver al Dashboard">
-        <span class="material-icons">arrow_back</span>
-      </a>
-      @if (tierLists().length > 1) {
-      <div class="presentation-years" role="group" aria-label="Año de la Tier List">
-        @for (item of tierLists(); track item.year) {
-        <button type="button" class="presentation-year" [class.active]="item.year === activeTierList()?.year"
-          (click)="selectYear(item.year)" [attr.aria-pressed]="item.year === activeTierList()?.year">
-          {{ item.year }}
-        </button>
-        }
-      </div>
-      }
+<div class="tier-lists-page tier-page" [class.light-theme]="isLightTheme()" [class.presentation-mode]="presentationMode()">
+  <header class="shared-topbar">
+    <a routerLink="/dashboard" class="icon-btn back-btn" title="Volver al Dashboard" aria-label="Volver al Dashboard">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </a>
+    <div class="density-switch" role="group" aria-label="Estilo de vista">
+      <button type="button" [attr.aria-pressed]="isPosterView()" (click)="setCardDensity('poster')">
+        Resumen
+      </button>
+      <button type="button" [attr.aria-pressed]="!isPosterView()" (click)="setCardDensity('full')">
+        Cartas
+      </button>
     </div>
-    <div class="presentation-controls">
-      <div class="density-switch density-switch--presentation" role="group" aria-label="Vista de la Tier List">
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'poster'"
-          (click)="setCardDensity('poster')" title="Vista rápida de un vistazo">
-          <span class="material-icons">grid_view</span>
-          <span>Resumen</span>
-        </button>
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
-          (click)="setCardDensity('full')" title="Cartas completas">
-          <span class="material-icons">style</span>
-          <span>Cartas</span>
-        </button>
-      </div>
-      <button type="button" class="pill-btn" (click)="toggleTheme()"
-        [title]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'"
-        [attr.aria-label]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'">
-        <span class="material-icons">{{ isLightTheme() ? 'dark_mode' : 'light_mode' }}</span>
-      </button>
-      <button type="button" class="pill-btn" (click)="openShareSheet()"
-        [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
-        <span class="material-icons">share</span>
-      </button>
-      @if (!isReadOnly()) {
-      <button type="button" class="pill-btn pill-btn--exit" (click)="togglePresentationMode()"
-        title="Editar la Tier List" aria-label="Salir del modo presentación y editar">
-        <span class="material-icons">edit</span>
-        <span class="exit-label">Editar</span>
-      </button>
-      }
-    </div>
-  </div>
-  }
 
-  @if (!presentationMode()) {
-  <header class="page-header">
-    <div class="header-left">
-      <a routerLink="/dashboard" class="icon-btn back-btn" title="Volver al Dashboard" aria-label="Volver al Dashboard">
-        <span class="material-icons">arrow_back</span>
-      </a>
-
-      <div class="heading-block">
-        <span class="eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Tier Lists Anuales</span>
-          @if (saving()) {
-          <span class="save-badge save-badge--saving">Guardando…</span>
-          } @else if (storageMode() === 'local') {
-          <span class="save-badge save-badge--local" title="Ejecuta el script SQL en Supabase para sincronizar en la nube">
-            Guardado local
-          </span>
-          }
-        </span>
-
-        @if (activeTierList(); as list) {
-        @if (editingTitle()) {
-        <form class="inline-title-form" (ngSubmit)="saveTitleEdit()">
-          <input type="text" class="inline-title-input" [ngModel]="titleDraft()"
-            (ngModelChange)="updateTitleDraft($event)" name="tierTitle" maxlength="48"
-            aria-label="Título de la Tier List" autofocus>
-          <button type="submit" class="inline-action-btn inline-action-btn--confirm" title="Guardar título">
-            <span class="material-icons">check</span>
-          </button>
-          <button type="button" class="inline-action-btn" (click)="cancelTitleEdit()" title="Cancelar">
-            <span class="material-icons">close</span>
-          </button>
-        </form>
+    @if (!presentationMode()) {
+    <button type="button" class="icon-btn" (click)="togglePresentationMode()" [disabled]="!stats().totalRanked"
+      title="Modo presentación" aria-label="Activar modo presentación">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/>
+        <path d="M10 8l5 2.5L10 13zM12 17v4m-4 0h8"/></svg>
+    </button>
+    }
+    <button type="button" class="icon-btn" (click)="openShareSheet()"
+      [disabled]="!stats().totalRanked" title="Compartir Tier List" aria-label="Compartir Tier List">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
+        <path d="M8.6 10.5l6.8-4m-6.8 7 6.8 4"/>
+      </svg>
+    </button>
+    <button type="button" class="icon-btn" (click)="toggleTheme()"
+      [title]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'" aria-label="Cambiar tema">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (isLightTheme()) {
+        <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
         } @else {
-        <div class="title-row">
-          <h1>{{ list.title }}</h1>
-          @if (canEdit()) {
-          <button type="button" class="edit-title-btn" (click)="startTitleEdit()" title="Renombrar Tier List"
-            aria-label="Renombrar Tier List">
-            <span class="material-icons">edit</span>
-          </button>
-          }
-        </div>
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
         }
-        } @else {
-        <h1>Tier Lists</h1>
-        }
-      </div>
-    </div>
-
-    <div class="header-actions">
-      @if (canEdit()) {
-      <button type="button" class="add-games-btn" (click)="openPickerModal()" title="Añadir juegos de tu biblioteca">
-        <span class="add-games-icon" aria-hidden="true">
-          <span class="material-icons">add</span>
-        </span>
-        <span class="add-games-label">Añadir juegos</span>
-      </button>
-      }
-
-      <div class="density-switch" role="group" aria-label="Estilo de vista">
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'poster'"
-          (click)="setCardDensity('poster')" title="Vista rápida de toda la Tier List">
-          <span class="material-icons">grid_view</span>
-          <span class="density-label">Resumen</span>
-        </button>
-        <button type="button" class="density-option" [class.active]="cardDensity() === 'full'"
-          (click)="setCardDensity('full')" title="Cartas completas del Dashboard">
-          <span class="material-icons">style</span>
-          <span class="density-label">Cartas</span>
-        </button>
-      </div>
-
-      <button type="button" class="icon-btn" (click)="togglePresentationMode()"
-        [disabled]="stats().totalRanked === 0" title="Modo presentación (ideal para capturas)"
-        aria-label="Activar modo presentación">
-        <span class="material-icons">slideshow</span>
-      </button>
-
-      <button type="button" class="icon-btn" (click)="openShareSheet()"
-        [disabled]="stats().totalRanked === 0" title="Compartir Tier List" aria-label="Compartir Tier List">
-        <span class="material-icons">share</span>
-      </button>
-
-      <button type="button" class="icon-btn" (click)="toggleTheme()"
-        [title]="isLightTheme() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'"
-        aria-label="Cambiar tema">
-        <span class="material-icons">{{ isLightTheme() ? 'dark_mode' : 'light_mode' }}</span>
-      </button>
-    </div>
+      </svg>
+    </button>
+    @if (presentationMode() && !isReadOnly()) {
+    <button type="button" class="primary-cta-btn" (click)="togglePresentationMode()"
+      title="Editar la Tier List" aria-label="Salir del modo presentación y editar">Editar</button>
+    }
   </header>
-  }
 
   @if (loading()) {
   <section class="state-card" aria-live="polite">
@@ -171,168 +62,142 @@
   } @else {
   @if (activeTierList(); as list) {
 
-  @if (!presentationMode()) {
+  <section class="shared-hero">
+    <div class="heading-block">
+      @if (editingTitle()) {
+      <form class="inline-title-form" (ngSubmit)="saveTitleEdit()">
+        <input type="text" [ngModel]="titleDraft()" (ngModelChange)="updateTitleDraft($event)"
+          name="tierTitle" maxlength="48" aria-label="Título de la Tier List" autofocus>
+        <button type="submit" class="inline-action-btn" title="Guardar título" aria-label="Guardar título">✓</button>
+        <button type="button" class="inline-action-btn" (click)="cancelTitleEdit()" aria-label="Cancelar">×</button>
+      </form>
+      } @else {
+      <div class="title-row">
+        <h1>{{ list.title }}</h1>
+        @if (canEdit()) {
+        <button type="button" class="edit-title-btn" (click)="startTitleEdit()" title="Renombrar Tier List"
+          aria-label="Renombrar Tier List">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
+        </button>
+        }
+      </div>
+      }
+      <p class="list-summary">
+        <span>{{ summary() }}</span>
+        @if (stats().totalRanked) {
+        <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
+          [attr.aria-expanded]="telemetryExpanded()" aria-controls="annual-stats">
+          Estadísticas
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        }
+        @if (!presentationMode()) {
+        <span role="status">
+          @if (saving()) {
+          Guardando…
+          } @else if (storageMode() === 'local') {
+          <span title="Ejecuta el script SQL en Supabase para sincronizar en la nube">Guardado local</span>
+          }
+        </span>
+        }
+      </p>
+    </div>
+    @if (gotyGame(); as goty) {
+    <button type="button" class="goty" (click)="navigateToGame(goty.id)" [title]="'Ver detalles de ' + goty.name">
+      <span><span aria-hidden="true">★</span> Juego del año</span>
+      <strong>{{ goty.name }}</strong>
+    </button>
+    }
+  </section>
+
+  @if (stats().totalRanked) {
+  <section id="annual-stats" class="stats-panel" [hidden]="!telemetryExpanded()" aria-label="Resumen anual">
+    @if (gotyGame(); as goty) {
+    <span>{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</span>
+    }
+    @if (stats().topGenre; as genre) {
+    <span>Género top <strong>{{ genre }}</strong></span>
+    }
+    @if (stats().averageScore !== null) {
+    <span>Nota media <strong>{{ stats().averageScore }}</strong></span>
+    }
+    <div class="distribution-bar" aria-label="Distribución por tier">
+      @for (segment of stats().distribution; track segment.id) {
+      @if (segment.count) {
+      <span [style.--tier-color]="tierColors[segment.id]" [style.flex-grow]="segment.count"
+        [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
+        <strong>{{ segment.id }}</strong> {{ segment.count }}
+      </span>
+      }
+      }
+    </div>
+  </section>
+  }
+
+  @if (!presentationMode() || tierLists().length > 1) {
   <section class="year-strip-section" aria-label="Selector de año">
     <div class="year-pills-track">
       @for (item of tierLists(); track item.year) {
       <button type="button" class="year-pill" [class.active]="item.year === list.year"
-        (click)="selectYear(item.year)">
+        (click)="selectYear(item.year)" [attr.aria-pressed]="item.year === list.year">
         <span class="year-pill-label">{{ item.year }}</span>
+        @if (!presentationMode()) {
         <span class="year-pill-count">{{ getTierCountForList(item) }}</span>
+        }
       </button>
       }
 
       @if (canEdit()) {
       <button type="button" class="year-pill year-pill--new" (click)="openCreateYearModal()">
-        <span class="material-icons">add</span>
-        <span>Nuevo año</span>
+        <span aria-hidden="true">＋</span> Nuevo año
       </button>
       }
-
-      @if (canEdit() && historyLoaded() && list.year <= currentYear) {
-      <button type="button" class="year-pill year-pill--hours" (click)="editingHours.set(true)">
-        <span class="material-icons" aria-hidden="true">schedule</span>
-        <span>Repartir horas</span>
+      @if (canEdit() && tierLists().length > 1) {
+      <button type="button" class="delete-year-btn" (click)="openDeleteYearModal()"
+        [title]="'Eliminar Tier List ' + list.year" [attr.aria-label]="'Eliminar Tier List ' + list.year">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg>
       </button>
       }
     </div>
 
+
+    @if (canEdit() && historyLoaded() && list.year <= currentYear) {
+    <button type="button" class="year-pill year-pill--hours" (click)="editingHours.set(true)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Repartir horas</span>
+    </button>
+    }
     @if (canEdit() && historyLoaded() && list.year <= currentYear && editingHours()) {
     <app-annual-hours-editor [games]="libraryGames()" [year]="list.year"
       (saved)="applyHours($event)" (dismissed)="editingHours.set(false)" />
     }
-    @if (canEdit() && tierLists().length > 1) {
-    <button type="button" class="delete-year-btn" (click)="openDeleteYearModal()"
-      [title]="'Eliminar Tier List ' + list.year" [attr.aria-label]="'Eliminar Tier List ' + list.year">
-      <span class="material-icons">delete_outline</span>
+    @if (canEdit()) {
+    <button type="button" class="primary-cta-btn add-games-btn" (click)="openPickerModal()" title="Añadir juegos de tu biblioteca">
+      <span aria-hidden="true">＋</span> Añadir juegos
     </button>
     }
   </section>
   }
 
-  @if (presentationMode()) {
-  <section class="presentation-hero">
-    <h1>{{ list.title }}</h1>
-    <p class="presentation-summary">
-      <span>{{ stats().totalRanked }} {{ stats().totalRanked === 1 ? 'juego' : 'juegos' }}</span>
-      @if (stats().topGenre; as topGenre) {
-      <span>Género top: {{ topGenre }}</span>
-      }
-      @if (stats().averageScore !== null) {
-      <span>Nota media: {{ stats().averageScore }}</span>
-      }
-    </p>
-  </section>
-  }
-
-  @if (!presentationMode() && stats().totalRanked > 0) {
-  <section class="telemetry-section" [class.is-collapsed]="!telemetryExpanded()" aria-label="Resumen anual">
-    <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
-      [attr.aria-expanded]="telemetryExpanded()">
-      <span class="telemetry-toggle-main">
-        @if (gotyGame(); as goty) {
-        <span class="material-icons telemetry-crown-icon" aria-hidden="true">emoji_events</span>
-        <span class="telemetry-toggle-label">GOTY:</span>
-        <strong class="telemetry-toggle-goty">{{ goty.name }}</strong>
-        } @else {
-        <span class="material-icons telemetry-crown-icon" aria-hidden="true">insights</span>
-        <strong class="telemetry-toggle-goty">Resumen {{ list.year }}</strong>
-        }
-      </span>
-      <span class="telemetry-toggle-meta">
-        <span class="telemetry-count-chip">{{ stats().totalRanked }}</span>
-        <span class="material-icons telemetry-chevron" [class.rotated]="telemetryExpanded()">expand_more</span>
-      </span>
-    </button>
-
-    <div class="telemetry-hero" [class.is-collapsed-mobile]="!telemetryExpanded()">
-      @if (gotyGame(); as goty) {
-      <div class="goty-spotlight" (click)="navigateToGame(goty.id)" role="button" tabindex="0"
-        (keydown.enter)="navigateToGame(goty.id)" [title]="'Ver detalles de ' + goty.name">
-        <img class="goty-backdrop" [src]="goty.image_url" [alt]="" aria-hidden="true">
-        <div class="goty-content">
-          <div class="goty-thumb-wrap">
-            <img class="goty-thumb" [src]="goty.image_url" [alt]="goty.name">
-            <span class="goty-crown-chip">
-              <span class="material-icons">emoji_events</span>
-              <span>GOTY {{ list.year }}</span>
-            </span>
-          </div>
-          <div class="goty-meta">
-            <span class="goty-kicker">#1 en Tier S · Juego del Año</span>
-            <h2 class="goty-title">{{ goty.name }}</h2>
-            <p class="goty-sub">{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</p>
-          </div>
-        </div>
-      </div>
-      }
-
-      <div class="stats-panel">
-        <div class="stats-kpis">
-          <div class="kpi-chip">
-            <span class="kpi-value">{{ stats().totalRanked }}</span>
-            <span class="kpi-label">{{ stats().totalRanked === 1 ? 'Juego' : 'Juegos' }}</span>
-          </div>
-          @if (stats().topGenre; as topGenre) {
-          <div class="kpi-chip">
-            <span class="kpi-value kpi-value--text">{{ topGenre }}</span>
-            <span class="kpi-label">Género top</span>
-          </div>
-          }
-          @if (stats().averageScore !== null) {
-          <div class="kpi-chip kpi-chip--gold">
-            <span class="kpi-value">{{ stats().averageScore }}</span>
-            <span class="kpi-label">Nota media</span>
-          </div>
-          }
-        </div>
-
-        <div class="distribution-bar" aria-label="Distribución por tier">
-          @for (segment of stats().distribution; track segment.id) {
-          @if (segment.count > 0) {
-          <div class="distribution-segment" [attr.data-tier]="segment.id"
-            [style.flex-grow]="segment.count"
-            [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
-            <span>{{ segment.id }}</span>
-          </div>
-          }
-          }
-        </div>
-      </div>
-    </div>
-  </section>
-  }
-
-  <main class="tier-board" [class.is-dragging]="!!draggedGameId()" [class.tier-board--poster]="isPosterView()">
+  <div class="tier-board">
     @for (row of visibleTiers(); track row.id) {
     @let rowGames = getGamesForTier(row);
     <section class="tier-row"
       [attr.data-tier]="row.id"
-      [class.tier-row--s]="row.id === 'S'"
-      [class.tier-row--poster]="isPosterView()"
+      [style.--tier-color]="tierColors[row.id]"
       [class.is-drag-over]="dragOverTierId() === row.id"
       (dragover)="onTierDragOver($event, row.id)"
       (drop)="onTierDrop($event, row.id)">
 
       <div class="tier-crest">
-        <div class="tier-badge-letter">
-          <div class="tier-badge-face">
-            <span class="tier-letter">{{ row.id }}</span>
-          </div>
-          <span class="tier-emblem-seal" aria-hidden="true">
-            <span class="material-icons tier-emblem-icon">{{ getTierIcon(row.id) }}</span>
-          </span>
-        </div>
-
+        <span class="tier-letter">{{ row.id }}</span>
         <div class="tier-crest-copy">
           @if (editingTierId() === row.id) {
           <form class="tier-label-form" (ngSubmit)="saveTierLabelEdit(row.id)">
             <input type="text" class="tier-label-input" [ngModel]="tierLabelDraft()"
               (ngModelChange)="updateTierLabelDraft($event)" name="tierLabel" maxlength="24"
               aria-label="Nombre del tier" autofocus>
-            <button type="submit" class="tier-mini-btn" title="Guardar nombre">
-              <span class="material-icons">check</span>
-            </button>
+            <button type="submit" class="tier-mini-btn" title="Guardar nombre" aria-label="Guardar nombre">✓</button>
           </form>
           } @else {
           <button type="button" class="tier-label-trigger" [disabled]="!canEdit()"
@@ -340,31 +205,31 @@
             [title]="canEdit() ? 'Haz clic para renombrar este tier' : row.label">
             <span class="tier-name">{{ row.label }}</span>
             @if (canEdit()) {
-            <span class="material-icons tier-edit-hint">edit</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
             }
           </button>
           }
-          <span class="tier-subtitle">{{ getTierSubtitle(row.id) }}</span>
         </div>
 
+        @if (!presentationMode()) {
         <div class="tier-crest-meta">
           <span class="tier-count-pill">{{ rowGames.length }}</span>
           @if (canEdit()) {
           <button type="button" class="tier-add-btn" (click)="openPickerModal(row.id)"
             [title]="'Añadir juego a Tier ' + row.id" [attr.aria-label]="'Añadir juego a Tier ' + row.id">
-            <span class="material-icons">add</span>
+            <span aria-hidden="true">＋</span>
           </button>
           }
         </div>
+        }
       </div>
 
-      <div class="tier-stage" [class.tier-stage--empty]="rowGames.length === 0"
-        [class.tier-stage--poster]="isPosterView()">
+      <div class="tier-stage" [class.tier-stage--empty]="rowGames.length === 0">
         @if (rowGames.length === 0) {
         <div class="tier-empty-slot">
           @if (canEdit()) {
           <button type="button" class="empty-slot-trigger" (click)="openPickerModal(row.id)">
-            <span class="material-icons">add_circle_outline</span>
+            <span aria-hidden="true">＋</span>
             <span>{{ isPosterView() ? 'Añadir a Tier ' + row.id : 'Arrastra cartas aquí o pulsa para añadir a Tier ' + row.id }}</span>
           </button>
           } @else {
@@ -373,10 +238,9 @@
         </div>
         } @else if (isPosterView()) {
         <div class="tier-poster-grid">
-          @for (game of rowGames; track game.id; let idx = $index; let isFirst = $first) {
-          <div class="poster-tile"
-            [class.poster-tile--goty]="row.id === 'S' && isFirst"
-            [class.poster-tile--hof]="!!game.hall_of_fame"
+          @for (game of rowGames; track game.id; let isFirst = $first) {
+          <button type="button" class="poster-tile"
+            [class.highlighted]="(row.id === 'S' && isFirst) || game.hall_of_fame"
             [class.is-dragging-source]="draggedGameId() === '' + game.id"
             [class.is-drop-target]="dragOverGameId() === '' + game.id"
             [attr.draggable]="canEdit() ? 'true' : null"
@@ -385,21 +249,10 @@
             (dragover)="onCardDragOver($event, row.id, '' + game.id)"
             (drop)="onCardDrop($event, row.id, '' + game.id)"
             (click)="handleCardClick(game)"
-            role="button"
-            tabindex="0"
-            (keydown.enter)="handleCardClick(game)"
             [title]="game.name || ''"
             [attr.aria-label]="canEdit() ? 'Gestionar ' + game.name + ' en Tier ' + row.id : 'Ver ' + game.name">
-            <img class="poster-tile-img" [src]="game.image_url" [alt]="game.name" loading="lazy" decoding="async">
-            @if (row.id === 'S' && isFirst) {
-            <span class="poster-goty-pip" title="Juego del Año">
-              <span class="material-icons">emoji_events</span>
-            </span>
-            }
-            <div class="poster-tile-caption">
-              <span class="poster-tile-title">{{ game.name }}</span>
-            </div>
-          </div>
+            <app-tier-poster-cover [game]="game" [isGoty]="row.id === 'S' && isFirst" />
+          </button>
           }
         </div>
         } @else {
@@ -430,7 +283,7 @@
             </app-game-card>
 
             @if (canEdit()) {
-            <div class="card-hover-dock" (click)="$event.stopPropagation()">
+            <div class="card-hover-dock" (keydown.enter)="$event.stopPropagation()" (click)="$event.stopPropagation()">
               <button type="button" class="dock-btn" [disabled]="isFirst"
                 (click)="moveCardOrder('' + game.id, row.id, -1, $event)" title="Mover a la izquierda"
                 aria-label="Mover a la izquierda">
@@ -459,7 +312,7 @@
       </div>
     </section>
     }
-  </main>
+  </div>
 
   @if (stats().totalRanked === 0 && !presentationMode()) {
   <section class="onboarding-callout">
@@ -596,7 +449,7 @@
           <div class="picker-tier-buttons" role="group" [attr.aria-label]="'Asignar tier a ' + game.name">
             @for (tierId of tierOrder; track tierId) {
             <button type="button" class="quick-tier-btn"
-              [attr.data-tier]="tierId"
+              [attr.data-tier]="tierId" [style.--tier-color]="tierColors[tierId]"
               [class.active]="currentTier === tierId"
               (click)="assignFromPicker(game, tierId)"
               [title]="currentTier === tierId ? 'Quitar de Tier ' + tierId : 'Colocar en Tier ' + tierId">
@@ -624,7 +477,7 @@
       <div class="action-sheet-header">
         <img class="action-sheet-thumb" [src]="selectedGame.image_url" [alt]="selectedGame.name">
         <div class="action-sheet-info">
-          <span class="action-sheet-tier-tag" [attr.data-tier]="selectedTier">
+          <span class="action-sheet-tier-tag" [style.--tier-color]="selectedTier ? tierColors[selectedTier] : null">
             Tier {{ selectedTier }} · #{{ activeCardIndexInTier() + 1 }}
           </span>
           <h3>{{ selectedGame.name }}</h3>
@@ -638,13 +491,13 @@
       <div class="action-sheet-section">
         <span class="action-section-label">Cambiar de Tier</span>
         <div class="sheet-tier-grid">
-          @for (def of tierDefinitions; track def.id) {
+          @for (def of activeTierList()?.tiers; track def.id) {
           <button type="button" class="sheet-tier-btn"
-            [attr.data-tier]="def.id"
+            [attr.data-tier]="def.id" [style.--tier-color]="tierColors[def.id]"
             [class.active]="selectedTier === def.id"
             (click)="moveCardToTier('' + selectedGame.id, def.id)">
             <span class="sheet-tier-letter">{{ def.id }}</span>
-            <span class="sheet-tier-name">{{ def.defaultLabel }}</span>
+            <span class="sheet-tier-name">{{ def.label }}</span>
           </button>
           }
         </div>

@@ -13,7 +13,7 @@ import {
   reorderGameInTier,
   updateTierLabel
 } from './tier-list.utils';
-import { buildPosterFilename } from './tier-list-poster.util';
+import { buildPosterFilename, formatPosterSummary, getPosterRows } from './tier-list-poster.util';
 
 const sampleGames: Videogame[] = [
   {
@@ -52,6 +52,22 @@ const gamesById = new Map<string, Videogame>(
 );
 
 describe('tier-list.utils', () => {
+  it('keeps the public page and PNG summary free of repeated year and author details', () => {
+    expect(formatPosterSummary('Tier List - Biel40 - 2026', 2026, 17, 'biel40')).toBe('17 juegos');
+    expect(formatPosterSummary('Mi selección', 2026, 1, 'Biel40')).toBe('1 juego  ·  2026  ·  Biel40');
+    expect(formatPosterSummary('Tier List 2026', 2026, 0, null)).toBe('0 juegos');
+  });
+
+  it('keeps ranked games in order and skips unavailable games and empty tiers when sharing', () => {
+    const list = createDefaultTierList(2026);
+    const tiers = normalizeTierRows([
+      { id: 'S', gameIds: ['missing', '3', '1'] },
+      { id: 'A', gameIds: ['unknown'] }
+    ]);
+    const rows = getPosterRows({ ...list, tiers }, gamesById);
+    expect(rows).toEqual([{ row: tiers[0], games: [sampleGames[2], sampleGames[0]] }]);
+  });
+
   it('creates a default annual tier list with S, A, B, C, D rows', () => {
     const list = createDefaultTierList(2026);
     expect(list.year).toBe(2026);
