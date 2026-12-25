@@ -13,14 +13,14 @@
     </div>
 
     @if (!presentationMode()) {
-    <button type="button" class="icon-btn" (click)="togglePresentationMode()" [disabled]="!stats().totalRanked"
+    <button type="button" class="icon-btn" (click)="togglePresentationMode()" [disabled]="!totalRanked()"
       title="Modo presentación" aria-label="Activar modo presentación">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/>
         <path d="M10 8l5 2.5L10 13zM12 17v4m-4 0h8"/></svg>
     </button>
     }
     <button type="button" class="icon-btn" (click)="openShareSheet()"
-      [disabled]="!stats().totalRanked" title="Compartir Tier List" aria-label="Compartir Tier List">
+      [disabled]="!totalRanked()" title="Compartir Tier List" aria-label="Compartir Tier List">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
         <path d="M8.6 10.5l6.8-4m-6.8 7 6.8 4"/>
@@ -84,10 +84,10 @@
       }
       <p class="list-summary">
         <span>{{ summary() }}</span>
-        @if (stats().totalRanked) {
-        <button type="button" class="telemetry-toggle-bar" (click)="toggleTelemetry()"
-          [attr.aria-expanded]="telemetryExpanded()" aria-controls="annual-stats">
-          Estadísticas
+        @if (totalRanked()) {
+        <button type="button" class="category-toggle" (click)="toggleCategories()"
+          [attr.aria-expanded]="categoriesExpanded()" aria-controls="tier-summary">
+          Juegos por categoría
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         }
@@ -110,28 +110,21 @@
     }
   </section>
 
-  @if (stats().totalRanked) {
-  <section id="annual-stats" class="stats-panel" [hidden]="!telemetryExpanded()" aria-label="Resumen anual">
-    @if (gotyGame(); as goty) {
-    <span>{{ goty.genre || 'Videojuego' }} · {{ goty.platform || 'Biblioteca' }}</span>
-    }
-    @if (stats().topGenre; as genre) {
-    <span>Género top <strong>{{ genre }}</strong></span>
-    }
-    @if (stats().averageScore !== null) {
-    <span>Nota media <strong>{{ stats().averageScore }}</strong></span>
-    }
-    <div class="distribution-bar" aria-label="Distribución por tier">
-      @for (segment of stats().distribution; track segment.id) {
-      @if (segment.count) {
-      <span [style.--tier-color]="tierColors[segment.id]" [style.flex-grow]="segment.count"
-        [title]="segment.id + ' (' + segment.label + '): ' + segment.count">
-        <strong>{{ segment.id }}</strong> {{ segment.count }}
+  @if (totalRanked()) {
+  <nav id="tier-summary" class="tier-summary" [hidden]="!categoriesExpanded()" aria-label="Juegos por categoría">
+    @for (entry of rankedTiers(); track entry.row.id) {
+    @let row = entry.row;
+    @let count = entry.games.length;
+    <button type="button" [style.--tier-color]="tierColors[row.id]" (click)="goToTier(row.id)"
+      [title]="'Ir a ' + row.label">
+      <span class="summary-letter">{{ row.id }}</span>
+      <span class="summary-copy">
+        <strong>{{ row.label }}</strong>
+        <span>{{ count === 1 ? '1 juego' : count + ' juegos' }}</span>
       </span>
-      }
-      }
-    </div>
-  </section>
+    </button>
+    }
+  </nav>
   }
 
   @if (!presentationMode() || tierLists().length > 1) {
@@ -180,9 +173,10 @@
   }
 
   <div class="tier-board">
-    @for (row of visibleTiers(); track row.id) {
-    @let rowGames = getGamesForTier(row);
-    <section class="tier-row"
+    @for (entry of visibleTiers(); track entry.row.id) {
+    @let row = entry.row;
+    @let rowGames = entry.games;
+    <section class="tier-row" [id]="'tier-' + row.id" tabindex="-1" [attr.aria-label]="row.id + ' · ' + row.label"
       [attr.data-tier]="row.id"
       [style.--tier-color]="tierColors[row.id]"
       [class.is-drag-over]="dragOverTierId() === row.id"
@@ -314,7 +308,7 @@
     }
   </div>
 
-  @if (stats().totalRanked === 0 && !presentationMode()) {
+  @if (!totalRanked() && !presentationMode()) {
   <section class="onboarding-callout">
     <span class="material-icons callout-icon">auto_awesome</span>
     <div class="callout-copy">

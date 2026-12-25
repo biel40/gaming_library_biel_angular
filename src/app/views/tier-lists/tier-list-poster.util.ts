@@ -11,13 +11,13 @@ export interface TierListPoster {
   readonly missingCovers: readonly string[];
 }
 
-const GOLD = '#e6c382';
+const GOLD = '#ffca70';
 export const TIER_COLORS: Readonly<Record<TierId, string>> = {
-  S: GOLD,
-  A: '#e5aaa7',
-  B: '#c2b2e3',
-  C: '#98beda',
-  D: '#aab4c3'
+  S: '#ffc460',
+  A: '#ff878f',
+  B: '#bb98ff',
+  C: '#6cc1ff',
+  D: '#a5b4ca'
 };
 
 export function buildPosterFilename(list: AnnualTierList): string {
@@ -218,6 +218,15 @@ function drawTierRow(
   roundedRect(ctx, x, y, width, height, 18);
   ctx.fillStyle = '#191c24';
   ctx.fill();
+
+  // Match the subtle tint behind the tier label on the web board.
+  const tint = ctx.createLinearGradient(x, y, x + 224, y);
+  tint.addColorStop(0, color);
+  tint.addColorStop(1, '#191c24');
+  ctx.globalAlpha = 0.1;
+  ctx.fillStyle = tint;
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#2c303a';
   ctx.stroke();
@@ -232,14 +241,13 @@ function drawTierRow(
   const badgeY = y + (height - 92) / 2;
 
   roundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 16);
-  ctx.globalAlpha = 0.1;
   ctx.fillStyle = color;
   ctx.fill();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `900 34px ${FONT_STACK}`;
-  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#191923';
   ctx.fillText(row.id, badgeX + badgeSize / 2, badgeY + badgeSize / 2 + 1);
 
   // Tier label below badge

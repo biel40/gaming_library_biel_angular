@@ -12,7 +12,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { GameCardComponent } from '../../components/game-card/game-card.component';
-import { GenreNormalizerService } from '../../services/genre-normalizer/genre-normalizer.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupabaseService, Videogame } from '../../services/supabase/supabase.service';
 import {
@@ -30,7 +29,6 @@ import { AnnualHoursEditorComponent } from './annual-hours-editor.component';
 import { TierListShareSheetComponent } from './tier-list-share-sheet.component';
 import {
   assignGameToTier,
-  computeTierListStats,
   createDefaultTierList,
   filterPickerGames,
   findGameTier,
@@ -66,7 +64,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _supabaseService = inject(SupabaseService);
   private readonly _storageService = inject(TierListStorageService);
   private readonly _notificationService = inject(NotificationService);
-  private readonly _genreNormalizer = inject(GenreNormalizerService);
   private readonly _router = inject(Router);
 
   private readonly _loading = signal<boolean>(true);
@@ -76,7 +73,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
   private readonly _cardDensity = signal<CardDensity>(this.readStoredDensity());
   private readonly _presentationMode = signal<boolean>(true);
-  private readonly _telemetryExpanded = signal<boolean>(false);
+  private readonly _categoriesExpanded = signal(false);
 
   private readonly _libraryGames = signal<Videogame[]>([]);
   readonly libraryGames = this._libraryGames.asReadonly();
@@ -123,10 +120,10 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly isLightTheme = computed(() => this._theme() === 'light');
   public readonly cardDensity = this._cardDensity.asReadonly();
   public readonly isPosterView = computed<boolean>(() => this._cardDensity() === 'poster');
-  public readonly telemetryExpanded = this._telemetryExpanded.asReadonly();
+  public readonly categoriesExpanded = this._categoriesExpanded.asReadonly();
   /** Presentation is the default landing view; it only applies once there is something ranked to show. */
   public readonly presentationMode = computed<boolean>(
-    () => this._presentationMode() && !this._loading() && this.stats().totalRanked > 0
+    () => this._presentationMode() && !this._loading() && this.totalRanked() > 0
   );
   public readonly storageMode = this._storageService.storageMode;
 
@@ -171,34 +168,28 @@ export class TierListsComponent implements OnInit, OnDestroy {
     return lists.find(item => item.year === year) ?? lists[0];
   });
 
-  public readonly visibleTiers = computed<readonly TierRow[]>(() => {
-    const list = this.activeTierList();
-    if (!list) return [];
-    if (!this.presentationMode()) return list.tiers;
-    return list.tiers.filter(row => this.getGamesForTier(row).length > 0);
-  });
+  private readonly _rows = computed(() =>
+    this.activeTierList()?.tiers.map(row => ({ row, games: this.getGamesForTier(row) })) ?? []
+  );
+  public readonly rankedTiers = computed(() => this._rows().filter(entry => entry.games.length > 0));
+  public readonly totalRanked = computed(() =>
+    this.rankedTiers().reduce((total, entry) => total + entry.games.length, 0)
+  );
+  public readonly visibleTiers = computed(() =>
+    this.presentationMode() ? this.rankedTiers() : this._rows()
+  );
 
   public readonly rankedGameIds = computed<ReadonlySet<string>>(() =>
     getRankedGameIdSet(this.activeTierList())
   );
 
-  public readonly stats = computed(() =>
-    computeTierListStats(this.activeTierList(), this.gamesById(), genre =>
-      this._genreNormalizer.normalizeGenre(genre)
-    )
-  );
-
   public readonly tierColors = TIER_COLORS;
   public readonly summary = computed(() => {
     const list = this.activeTierList();
-    return list ? formatPosterSummary(list.title, list.year, this.stats().totalRanked, null) : '';
+    return list ? formatPosterSummary(list.title, list.year, this.totalRanked(), null) : '';
   });
 
-  public readonly gotyGame = computed<Videogame | null>(() => {
-    const gotyId = this.stats().gotyGameId;
-    if (!gotyId) return null;
-    return this.gamesById().get(gotyId) ?? null;
-  });
+  public readonly gotyGame = computed(() => this.rankedTiers().find(entry => entry.row.id === 'S')?.games[0]);
 
   public readonly yearReleaseCount = computed<number>(() => {
     const year = this._selectedYear();
@@ -347,8 +338,14 @@ export class TierListsComponent implements OnInit, OnDestroy {
     this.setCardDensity(this._cardDensity() === 'poster' ? 'full' : 'poster');
   }
 
-  public toggleTelemetry(): void {
-    this._telemetryExpanded.update(value => !value);
+  public toggleCategories(): void {
+    this._categoriesExpanded.update(value => !value);
+  }
+
+  public goToTier(id: TierId): void {
+    const row = document.getElementById('tier-' + id);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'start' });
   }
 
   public setCardDensity(density: CardDensity): void {
@@ -657,7 +654,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
 
   public openShareSheet(): void {
     const list = this.activeTierList();
-    if (!list || this.stats().totalRanked === 0) {
+    if (!list || !this.totalRanked()) {
       this._notificationService.info('Añade al menos un juego antes de compartir tu Tier List.');
       return;
     }
@@ -676,7 +673,7 @@ export class TierListsComponent implements OnInit, OnDestroy {
 
   public async copySummaryToClipboard(): Promise<void> {
     const list = this.activeTierList();
-    if (!list || this.stats().totalRanked === 0) {
+    if (!list || !this.totalRanked()) {
       this._notificationService.info('Añade al menos un juego antes de compartir tu Tier List.');
       return;
     }

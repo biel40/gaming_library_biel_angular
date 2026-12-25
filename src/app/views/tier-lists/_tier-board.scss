@@ -12,7 +12,8 @@
   --ink: #f5f6fa;
   --secondary: #c9ced8;
   --muted: #a9b1c0;
-  --gold: #e6c382;
+  --accent: #ffca70;
+  --gold: var(--accent);
 
   min-height: 100vh;
   padding: 1.25rem clamp(1rem, 4vw, 3rem) 2.5rem;
@@ -27,7 +28,7 @@
     --ink: #171a22;
     --secondary: #373f50;
     --muted: #586173;
-    --gold: #875919;
+    --gold: #82500c;
 
     .tier-letter {
       color: color-mix(in srgb, var(--tier-color) 45%, black);
@@ -88,6 +89,15 @@ button {
   }
 }
 
+.tier-page .primary-cta-btn {
+  color: #291c08;
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 700;
+
+  &:hover:not(:disabled) { background: #ffda96; }
+}
+
 svg {
   width: 18px;
   height: 18px;
@@ -108,7 +118,10 @@ svg {
     border-radius: 9px;
 
     &:hover { color: var(--ink); }
-    &[aria-pressed='true'] { background: var(--raised); color: var(--ink); }
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+      color: var(--gold);
+    }
   }
 }
 
@@ -168,7 +181,8 @@ svg {
   grid-template-columns: 152px minmax(0, 1fr);
   padding-block: 18px;
   border-radius: 18px;
-  background: var(--surface);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier-color) 10%, var(--surface)),
+    var(--surface) 224px);
   box-shadow: inset 0 0 0 1px var(--stroke);
 }
 
@@ -194,8 +208,8 @@ svg {
   width: 62px;
   height: 62px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--tier-color) 10%, transparent);
-  color: var(--tier-color);
+  background: var(--tier-color);
+  color: #191923;
   font-size: 2.125rem;
   font-weight: 900;
   line-height: 1;
@@ -227,7 +241,7 @@ svg {
     border-radius: inherit;
   }
 
-  &.highlighted::after { border: 2px solid #e6c382; }
+  &.highlighted::after { border: 2px solid var(--accent); }
   &:hover { transform: translateY(-2px); }
 }
 
@@ -259,6 +273,8 @@ svg {
     gap: 12px;
     padding: 12px;
     border-radius: 15px;
+    background: linear-gradient(color-mix(in srgb, var(--tier-color) 10%, var(--surface)),
+      var(--surface) 90px);
   }
 
   .tier-crest {

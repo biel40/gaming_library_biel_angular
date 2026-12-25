@@ -36,7 +36,7 @@ img[hidden] { display: none; }
   height: 26px;
   border-radius: 50%;
   background: rgba(16, 18, 24, 0.9);
-  color: #e6c382;
+  color: var(--accent);
   display: grid;
   place-items: center;
 }

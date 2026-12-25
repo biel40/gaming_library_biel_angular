@@ -105,13 +105,13 @@
 }
 .preview-tier-badge {
   position: absolute; bottom: 12px; left: 14px; padding: 0.25rem 0.7rem; border-radius: 999px;
-  background: #191c24; color: var(--tier-color);
+  background: var(--tier-color); color: #191923;
   font-size: 0.76rem; font-weight: 900;
 }
 .preview-score-badge {
   position: absolute; bottom: 12px; right: 14px; padding: 0.25rem 0.65rem; border-radius: 999px;
   background: rgba(12, 16, 28, 0.84);
-  color: #e6c382; font-size: 0.78rem; font-weight: 800; display: inline-flex; align-items: center; gap: 3px;
+  color: var(--accent); font-size: 0.78rem; font-weight: 800; display: inline-flex; align-items: center; gap: 3px;
 }
 .preview-body {
   padding: 1.1rem 1.25rem 1.35rem;
