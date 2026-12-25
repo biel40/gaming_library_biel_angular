@@ -24,6 +24,7 @@ import {
   getPosterRows,
   TIER_COLORS
 } from './tier-list-poster.util';
+import { TierNavigationComponent } from './tier-navigation.component';
 import { TierPosterCoverComponent } from './tier-poster-cover.component';
 
 const THEME_STORAGE_KEY = 'gaming-library-theme';
@@ -34,7 +35,7 @@ const THEME_STORAGE_KEY = 'gaming-library-theme';
   styleUrls: ['./shared-tier-list.component.scss'],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, GameCardComponent, TierPosterCoverComponent]
+  imports: [CommonModule, RouterModule, GameCardComponent, TierPosterCoverComponent, TierNavigationComponent]
 })
 export class SharedTierListComponent implements OnInit, OnDestroy {
   private readonly _route = inject(ActivatedRoute);

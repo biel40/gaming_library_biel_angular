@@ -9,6 +9,11 @@
     overflow-x: hidden;
     transition: background 0.4s ease, color 0.4s ease;
 
+    // Let the tier index stick to the viewport while the document scrolls.
+    &:has(app-tier-lists, app-shared-tier-list) {
+        overflow: clip visible;
+    }
+
     &.light-theme {
         background: linear-gradient(135deg, #f0f4f8, #e2e8f0);
         color: #1a1a2e;

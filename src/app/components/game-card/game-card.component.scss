@@ -10,14 +10,9 @@
     }
 
     &.tier-mode {
-        max-width: 236px;
-        width: 236px;
-        flex-shrink: 0;
-
-        @media (max-width: 767px) {
-            max-width: 204px;
-            width: 204px;
-        }
+        max-width: none;
+        height: 100%;
+        container-type: inline-size;
     }
 
     &.tier-compact {
@@ -273,10 +268,6 @@
             animation: hallOfFameSweep 3.5s ease-in-out infinite;
         }
 
-        .material-icons {
-            font-size: 15px;
-        }
-
         .badge-text {
             white-space: nowrap;
         }
@@ -294,10 +285,6 @@
         gap: 4px;
         box-shadow: 0 2px 8px rgba(255, 215, 0, 0.3);
         animation: pulseGlow 2s ease-in-out infinite;
-
-        .material-icons {
-            font-size: 14px;
-        }
 
         .badge-text {
             white-space: nowrap;
@@ -859,30 +846,44 @@
     max-width: 100%;
     min-width: 0;
     width: 100%;
-    height: auto;
-    border-radius: 16px;
+    height: 100%;
+    border-radius: 15px;
     margin: 0;
+    --cover-height: clamp(100px, 56cqw, 210px);
+
+    &:not(.hall-of-fame, .platinum-target, .tier-goty) {
+        border: 1px solid var(--stroke);
+        box-shadow: 0 4px 12px #0001;
+        .card-body { background: var(--surface); }
+        &:hover {
+            border-color: var(--tier-color);
+            box-shadow: 0 8px 24px #0002;
+        }
+    }
+
+    &:hover {
+        transform: translateY(-4px);
+        &::before { animation-iteration-count: 1; }
+    }
 
     .card-img {
-        height: 138px;
-
-        @media (max-width: 767px) {
-            height: 120px;
-        }
+        height: var(--cover-height);
     }
 
     .card-body {
         padding: 13px 14px 14px;
 
         .card-title {
-            font-size: 1.05rem;
+            font-size: clamp(.95rem, 6.5cqw, 1.2rem);
             margin-bottom: 7px;
             max-width: 100%;
 
-            @media (max-width: 767px) {
-                font-size: 0.96rem;
-                margin-bottom: 6px;
-            }
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
 
         .card-description {
@@ -923,10 +924,6 @@
         align-items: center;
         gap: 4px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-
-        .material-icons {
-            font-size: 13px;
-        }
     }
 
     .tier-rank-pill {
@@ -959,7 +956,7 @@
 
     .tier-score-pill {
         position: absolute;
-        top: 106px;
+        top: calc(var(--cover-height) - 30px);
         right: 8px;
         z-index: 10;
         height: 22px;
@@ -974,13 +971,30 @@
         display: inline-flex;
         align-items: center;
         gap: 3px;
+    }
 
-        .material-icons {
-            font-size: 13px;
+    @container (max-width: 210px) {
+        .card-body {
+            padding: 10px;
+            .card-title { font-size: .9rem; }
+            .card-description { font-size: .75rem; }
+            .card-info .card-tier-meta { font-size: .7rem; }
         }
+    }
 
-        @media (max-width: 767px) {
-            top: 90px;
+    @container (max-width: 240px) {
+        .card-badges {
+            display: grid;
+            grid-template-columns: repeat(2, max-content);
+            gap: 4px;
+            justify-items: start;
+        }
+        .card-badges .goty-badge { grid-column: 1 / -1; }
+        .card-badges > div { font-size: .62rem; padding: 4px 5px; }
+        .card-badges svg { width: 13px; height: 13px; }
+        .card-badges > div:not(.goty-badge) .badge-text {
+            position: absolute;
+            clip-path: inset(50%);
         }
     }
 

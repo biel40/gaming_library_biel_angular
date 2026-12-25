@@ -24,6 +24,7 @@ import {
 } from './tier-list.models';
 import { TierListStorageService } from './tier-list-storage.service';
 import { formatPosterSummary, TIER_COLORS } from './tier-list-poster.util';
+import { TierNavigationComponent } from './tier-navigation.component';
 import { TierPosterCoverComponent } from './tier-poster-cover.component';
 import { AnnualHoursEditorComponent } from './annual-hours-editor.component';
 import { TierListShareSheetComponent } from './tier-list-share-sheet.component';
@@ -56,6 +57,7 @@ const DEFAULT_YEAR = new Date().getFullYear();
     RouterModule,
     GameCardComponent,
     TierPosterCoverComponent,
+    TierNavigationComponent,
     AnnualHoursEditorComponent,
     TierListShareSheetComponent
   ]
@@ -73,7 +75,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
   private readonly _theme = signal<'dark' | 'light'>(this.readStoredTheme());
   private readonly _cardDensity = signal<CardDensity>(this.readStoredDensity());
   private readonly _presentationMode = signal<boolean>(true);
-  private readonly _categoriesExpanded = signal(false);
 
   private readonly _libraryGames = signal<Videogame[]>([]);
   readonly libraryGames = this._libraryGames.asReadonly();
@@ -120,7 +121,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
   public readonly isLightTheme = computed(() => this._theme() === 'light');
   public readonly cardDensity = this._cardDensity.asReadonly();
   public readonly isPosterView = computed<boolean>(() => this._cardDensity() === 'poster');
-  public readonly categoriesExpanded = this._categoriesExpanded.asReadonly();
   /** Presentation is the default landing view; it only applies once there is something ranked to show. */
   public readonly presentationMode = computed<boolean>(
     () => this._presentationMode() && !this._loading() && this.totalRanked() > 0
@@ -336,16 +336,6 @@ export class TierListsComponent implements OnInit, OnDestroy {
 
   public toggleCardDensity(): void {
     this.setCardDensity(this._cardDensity() === 'poster' ? 'full' : 'poster');
-  }
-
-  public toggleCategories(): void {
-    this._categoriesExpanded.update(value => !value);
-  }
-
-  public goToTier(id: TierId): void {
-    const row = document.getElementById('tier-' + id);
-    row?.focus({ preventScroll: true });
-    row?.scrollIntoView({ block: 'start' });
   }
 
   public setCardDensity(density: CardDensity): void {

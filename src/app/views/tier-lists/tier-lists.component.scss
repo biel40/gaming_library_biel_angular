@@ -12,8 +12,6 @@
     background: color-mix(in srgb, var(--accent) 15%, var(--surface));
     color: var(--gold);
   }
-
-  .tier-row { scroll-margin-top: 16px; }
 }
 
 .primary-cta-btn,
@@ -46,8 +44,7 @@
 .tier-label-form,
 .tier-label-trigger,
 .tier-crest-meta,
-.list-summary,
-.category-toggle {
+.list-summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -79,100 +76,11 @@
 .list-summary { flex-wrap: wrap; gap: 0.25rem 1rem; }
 .list-summary [role='status'] { font-size: 0.78rem; }
 
-.category-toggle {
-  font-size: 0.84rem;
-  gap: 0.2rem;
-  min-height: 28px;
-  &:hover, &[aria-expanded='true'] { color: var(--gold); }
-  &[aria-expanded='true'] svg { transform: rotate(180deg); }
-}
-
-.tier-summary,
 .year-strip-section {
-  max-width: 1104px;
   margin: 0 auto 18px;
   display: flex;
   align-items: center;
   gap: 0.6rem;
-}
-
-.tier-summary {
-  align-items: stretch;
-  &[hidden] { display: none; }
-
-  button {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex: 1;
-    min-width: 0;
-    padding: 0.75rem;
-    text-align: left;
-    background: var(--surface);
-    border: 1px solid var(--stroke);
-    border-radius: 14px;
-
-    &:hover, &:focus-visible {
-      border-color: var(--tier-color);
-      background: color-mix(in srgb, var(--tier-color) 9%, var(--surface));
-    }
-  }
-}
-
-.summary-letter {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--tier-color) 17%, var(--surface));
-  color: var(--tier-color);
-  font-size: 1.15rem;
-  font-weight: 800;
-}
-
-.light-theme .summary-letter { color: color-mix(in srgb, var(--tier-color) 45%, black); }
-
-.summary-copy {
-  display: grid;
-  font-size: 0.8rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-
-  strong { font-size: 0.9rem; color: var(--ink); }
-}
-
-@media (max-width: 960px) {
-  .tier-summary {
-    gap: 0.4rem;
-
-    button {
-      flex-direction: column;
-      justify-content: center;
-      padding: 0.6rem 0.1rem;
-      text-align: center;
-      gap: 0.3rem;
-    }
-  }
-}
-
-@media (max-width: 700px) {
-  .tier-summary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    button {
-      flex-direction: row;
-      justify-content: flex-start;
-      padding: 0.5rem;
-      gap: 0.5rem;
-      text-align: left;
-    }
-
-    button:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    strong { font-size: 0.8rem; }
-  }
 }
 
 .year-pills-track {
@@ -183,11 +91,12 @@
   gap: 0.45rem;
 }
 
-.year-pill-count, .tier-count-pill { color: var(--muted); font-size: 0.8rem; }
+.year-pill-count { color: var(--muted); font-size: 0.8rem; }
 .delete-year-btn { width: 40px; padding: 0; color: var(--muted); }
 .delete-year-btn:hover { color: var(--danger); }
 
-.tier-crest-copy { max-width: 100%; min-width: 0; }
+.tier-crest-copy { min-width: 0; }
+.tier-name { text-align: left; }
 .tier-label-trigger {
   max-width: 100%;
   gap: 0.3rem;
@@ -226,7 +135,7 @@
   &:hover { background: var(--raised); color: var(--ink); }
 }
 
-.tier-row.is-drag-over { box-shadow: inset 0 0 0 2px var(--tier-color); }
+.tier-row.is-drag-over { outline: 2px solid var(--tier-color); outline-offset: 4px; }
 .tier-card-slot { position: relative; border-radius: 16px; }
 .tier-card-slot:hover,
 .tier-card-slot:focus-within {
@@ -254,8 +163,6 @@
   .year-pill--hours { flex: 1; }
   .delete-year-btn { margin-left: auto; }
   .add-games-btn { flex: 1; }
-  .tier-crest-meta { margin-left: auto; }
-  .tier-crest-copy { flex: 1; }
   .tier-label-trigger { text-align: left; min-height: 36px; }
   .tier-label-input { width: 100%; font-size: 1rem; }
   .tier-empty-slot { min-height: 70px; }
@@ -326,10 +233,6 @@
   cursor: pointer;
   transition: all 0.18s ease;
 
-  .material-icons {
-    font-size: 1rem;
-  }
-
   &:hover:not(:disabled) {
     background: var(--raised);
     color: var(--gold);
@@ -348,7 +251,6 @@
 
 // ─── Onboarding callout & States ──────────────────────────────────────────────
 .onboarding-callout {
-  max-width: 1104px;
   margin: 1.5rem auto 0;
   padding: 1.35rem 1.5rem;
   border-radius: 20px;

@@ -1,11 +1,13 @@
 <div class="shared-tier-page tier-page" [class.light-theme]="isLightTheme()">
   @if (!loading() && tierList()) {
   <header class="shared-topbar">
-    <div class="density-switch" role="group" aria-label="Estilo de vista">
+    <div class="density-switch" [class.show-cards]="!isPosterView()" role="group" aria-label="Estilo de vista">
       <button type="button" [attr.aria-pressed]="isPosterView()" (click)="setCardDensity('poster')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
         Resumen
       </button>
       <button type="button" [attr.aria-pressed]="!isPosterView()" (click)="setCardDensity('full')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h18M7 16.5h6"/></svg>
         Cartas
       </button>
     </div>
@@ -60,26 +62,40 @@
     </div>
     @if (gotyGame(); as goty) {
     <button class="goty" type="button" (click)="openPreview(goty)">
-      <span><span aria-hidden="true">★</span> Juego del año</span>
+      @if (goty.image_url) {
+      <img #art [src]="goty.image_url" alt="" (error)="art.hidden = true" (load)="art.hidden = false">
+      }
+      <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5M12 15v4m-5 2h10"/>
+        </svg>
+        Juego del año
+      </span>
       <strong>{{ goty.name }}</strong>
     </button>
     }
   </section>
 
+  @if (visibleTiers().length > 1) {
+  <app-tier-navigation [tiers]="visibleTiers()" />
+  }
+
   <div class="tier-board">
-    @for (entry of visibleTiers(); track entry.row.id) {
+    @for (entry of visibleTiers(); track entry.row.id; let rowIndex = $index) {
     @let row = entry.row;
-    <section class="tier-row" [style.--tier-color]="tierColors[row.id]">
+    <section class="tier-row" [style.--row]="rowIndex" [id]="'tier-' + row.id" tabindex="-1"
+      [attr.aria-label]="row.id + ' · ' + row.label" [style.--tier-color]="tierColors[row.id]">
       <h2 class="tier-crest">
         <span class="tier-letter">{{ row.id }}</span>
         {{ row.label }}
+        <span class="tier-count-pill">{{ entry.games.length }}</span>
       </h2>
       <div class="tier-stage">
         @if (isPosterView()) {
         <div class="tier-poster-grid">
-          @for (game of entry.games; track game.id; let isFirst = $first) {
+          @for (game of entry.games; track game.id; let idx = $index; let isFirst = $first) {
           @let isGoty = row.id === 'S' && isFirst;
-          <button type="button" class="poster-tile" [class.highlighted]="isGoty || game.hall_of_fame"
+          <button type="button" class="poster-tile" [style.--index]="idx" [class.highlighted]="isGoty || game.hall_of_fame"
             (click)="openPreview(game)" [title]="game.name || ''">
             <app-tier-poster-cover [game]="game" [isGoty]="isGoty" />
           </button>
@@ -88,7 +104,7 @@
         } @else {
         <div class="tier-cards-rail">
           @for (game of entry.games; track game.id; let idx = $index; let isFirst = $first) {
-          <div class="tier-card-slot" (click)="openPreview(game)" role="button" tabindex="0"
+          <div class="tier-card-slot" [style.--index]="idx" (click)="openPreview(game)" role="button" tabindex="0"
             (keydown.enter)="openPreview(game)" (keydown.space)="$event.preventDefault(); openPreview(game)">
             <app-game-card
               [game]="game"

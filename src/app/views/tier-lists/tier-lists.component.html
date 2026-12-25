@@ -3,11 +3,13 @@
     <a routerLink="/dashboard" class="icon-btn back-btn" title="Volver al Dashboard" aria-label="Volver al Dashboard">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
     </a>
-    <div class="density-switch" role="group" aria-label="Estilo de vista">
+    <div class="density-switch" [class.show-cards]="!isPosterView()" role="group" aria-label="Estilo de vista">
       <button type="button" [attr.aria-pressed]="isPosterView()" (click)="setCardDensity('poster')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
         Resumen
       </button>
       <button type="button" [attr.aria-pressed]="!isPosterView()" (click)="setCardDensity('full')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h18M7 16.5h6"/></svg>
         Cartas
       </button>
     </div>
@@ -84,13 +86,6 @@
       }
       <p class="list-summary">
         <span>{{ summary() }}</span>
-        @if (totalRanked()) {
-        <button type="button" class="category-toggle" (click)="toggleCategories()"
-          [attr.aria-expanded]="categoriesExpanded()" aria-controls="tier-summary">
-          Juegos por categoría
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        }
         @if (!presentationMode()) {
         <span role="status">
           @if (saving()) {
@@ -104,28 +99,19 @@
     </div>
     @if (gotyGame(); as goty) {
     <button type="button" class="goty" (click)="navigateToGame(goty.id)" [title]="'Ver detalles de ' + goty.name">
-      <span><span aria-hidden="true">★</span> Juego del año</span>
+      @if (goty.image_url) {
+      <img #art [src]="goty.image_url" alt="" (error)="art.hidden = true" (load)="art.hidden = false">
+      }
+      <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5M12 15v4m-5 2h10"/>
+        </svg>
+        Juego del año
+      </span>
       <strong>{{ goty.name }}</strong>
     </button>
     }
   </section>
-
-  @if (totalRanked()) {
-  <nav id="tier-summary" class="tier-summary" [hidden]="!categoriesExpanded()" aria-label="Juegos por categoría">
-    @for (entry of rankedTiers(); track entry.row.id) {
-    @let row = entry.row;
-    @let count = entry.games.length;
-    <button type="button" [style.--tier-color]="tierColors[row.id]" (click)="goToTier(row.id)"
-      [title]="'Ir a ' + row.label">
-      <span class="summary-letter">{{ row.id }}</span>
-      <span class="summary-copy">
-        <strong>{{ row.label }}</strong>
-        <span>{{ count === 1 ? '1 juego' : count + ' juegos' }}</span>
-      </span>
-    </button>
-    }
-  </nav>
-  }
 
   @if (!presentationMode() || tierLists().length > 1) {
   <section class="year-strip-section" aria-label="Selector de año">
@@ -172,11 +158,15 @@
   </section>
   }
 
+  @if (visibleTiers().length > 1) {
+  <app-tier-navigation [tiers]="visibleTiers()" />
+  }
+
   <div class="tier-board">
-    @for (entry of visibleTiers(); track entry.row.id) {
+    @for (entry of visibleTiers(); track entry.row.id; let rowIndex = $index) {
     @let row = entry.row;
     @let rowGames = entry.games;
-    <section class="tier-row" [id]="'tier-' + row.id" tabindex="-1" [attr.aria-label]="row.id + ' · ' + row.label"
+    <section class="tier-row" [style.--row]="rowIndex" [id]="'tier-' + row.id" tabindex="-1" [attr.aria-label]="row.id + ' · ' + row.label"
       [attr.data-tier]="row.id"
       [style.--tier-color]="tierColors[row.id]"
       [class.is-drag-over]="dragOverTierId() === row.id"
@@ -205,7 +195,6 @@
           }
         </div>
 
-        @if (!presentationMode()) {
         <div class="tier-crest-meta">
           <span class="tier-count-pill">{{ rowGames.length }}</span>
           @if (canEdit()) {
@@ -215,7 +204,6 @@
           </button>
           }
         </div>
-        }
       </div>
 
       <div class="tier-stage" [class.tier-stage--empty]="rowGames.length === 0">
@@ -232,8 +220,8 @@
         </div>
         } @else if (isPosterView()) {
         <div class="tier-poster-grid">
-          @for (game of rowGames; track game.id; let isFirst = $first) {
-          <button type="button" class="poster-tile"
+          @for (game of rowGames; track game.id; let idx = $index; let isFirst = $first) {
+          <button type="button" class="poster-tile" [style.--index]="idx"
             [class.highlighted]="(row.id === 'S' && isFirst) || game.hall_of_fame"
             [class.is-dragging-source]="draggedGameId() === '' + game.id"
             [class.is-drop-target]="dragOverGameId() === '' + game.id"
@@ -252,7 +240,7 @@
         } @else {
         <div class="tier-cards-rail">
           @for (game of rowGames; track game.id; let idx = $index; let isFirst = $first; let isLast = $last) {
-          <div class="tier-card-slot"
+          <div class="tier-card-slot" [style.--index]="idx"
             [class.is-dragging-source]="draggedGameId() === '' + game.id"
             [class.is-drop-target]="dragOverGameId() === '' + game.id"
             [attr.draggable]="canEdit() ? 'true' : null"
@@ -264,6 +252,7 @@
             role="button"
             tabindex="0"
             (keydown.enter)="handleCardClick(game)"
+            (keydown.space)="$event.preventDefault(); handleCardClick(game)"
             [attr.aria-label]="canEdit() ? 'Gestionar ' + game.name + ' en Tier ' + row.id : 'Ver ' + game.name">
 
             <app-game-card
@@ -277,25 +266,25 @@
             </app-game-card>
 
             @if (canEdit()) {
-            <div class="card-hover-dock" (keydown.enter)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+            <div class="card-hover-dock" (keydown.space)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (click)="$event.stopPropagation()">
               <button type="button" class="dock-btn" [disabled]="isFirst"
                 (click)="moveCardOrder('' + game.id, row.id, -1, $event)" title="Mover a la izquierda"
                 aria-label="Mover a la izquierda">
-                <span class="material-icons">chevron_left</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
               </button>
               <button type="button" class="dock-btn" [disabled]="isLast"
                 (click)="moveCardOrder('' + game.id, row.id, 1, $event)" title="Mover a la derecha"
                 aria-label="Mover a la derecha">
-                <span class="material-icons">chevron_right</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
               </button>
               <button type="button" class="dock-btn" (click)="navigateToGame(game.id, $event)"
                 title="Ver detalles del juego" aria-label="Ver detalles del juego">
-                <span class="material-icons">open_in_new</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/></svg>
               </button>
               <button type="button" class="dock-btn dock-btn--danger"
                 (click)="removeCardFromList('' + game.id, $event)" title="Quitar de la Tier List"
                 aria-label="Quitar de la Tier List">
-                <span class="material-icons">close</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
               </button>
             </div>
             }

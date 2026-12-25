@@ -1,0 +1,82 @@
+:host {
+  display: block;
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  margin-bottom: clamp(20px, 2vw, 32px);
+  padding: 5px;
+  border-radius: 17px;
+  border: 1px solid var(--stroke);
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 6px 20px #0001;
+}
+
+nav {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  position: relative;
+}
+
+.indicator {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--columns));
+  transform: translateX(calc(100% * var(--position)));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tier-color) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tier-color) 40%, transparent);
+  transition: transform 360ms cubic-bezier(.2,.82,.22,1), background 300ms, box-shadow 300ms;
+}
+
+button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, .7vw, 12px);
+  padding: 8px;
+  min-height: 46px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  color: var(--secondary);
+  font-size: .9rem;
+  font-weight: 600;
+  transition: background 180ms, color 180ms;
+
+  &:focus-visible { outline: 2px solid var(--gold); }
+  &:hover { background: color-mix(in srgb, var(--tier-color) 8%, transparent); }
+  &:hover .letter { transform: translateY(-2px) rotate(-6deg); }
+  &[aria-current] {
+    color: var(--ink);
+    .letter { background: var(--tier-color); color: #141622; }
+  }
+}
+
+.letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tier-color) 15%, transparent);
+  color: color-mix(in srgb, var(--tier-color) var(--tier-mix), var(--ink));
+  font-size: 1rem;
+  font-weight: 900;
+  transition: transform 200ms, background 200ms, color 200ms;
+}
+
+.label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 959px) {
+  .label { display: none; }
+  button { padding: 4px 0; min-height: 44px; }
+}
+
+@media (max-width: 480px) {
+  :host { padding: 3px; border-radius: 14px; }
+  .letter { width: 24px; height: 26px; font-size: .92rem; }
+}
