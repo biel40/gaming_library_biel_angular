@@ -1,6 +1,6 @@
 import { Videogame } from '../../services/supabase/supabase.service';
 import { AnnualTierList, TierId, TierRow } from './tier-list.models';
-import { loadCoverImages } from './tier-list-cover-loader.util';
+import { CoverLookup, loadGameCovers } from './tier-list-cover-loader.util';
 import { computeTierListStats } from './tier-list.utils';
 
 const FONT_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -40,7 +40,7 @@ export function buildPosterFilename(list: AnnualTierList): string {
 export async function generateTierListPoster(
   list: AnnualTierList,
   gamesById: ReadonlyMap<string, Videogame>,
-  options?: { readonly ownerName?: string | null }
+  options: { readonly ownerName?: string | null; readonly findCoverUrl: CoverLookup }
 ): Promise<TierListPoster> {
   const activeRows = list.tiers
     .map(row => ({
@@ -91,11 +91,9 @@ export async function generateTierListPoster(
   ctx.scale(scale, scale);
 
   const games = rowLayouts.flatMap(item => item.games);
-  const imageCache = await loadCoverImages(
-    games.map(game => game.image_url).filter((url): url is string => Boolean(url))
-  );
+  const imageCache = await loadGameCovers(games, options.findCoverUrl);
   const missingCovers = games
-    .filter(game => !game.image_url || !imageCache.get(game.image_url))
+    .filter(game => !imageCache.get(game))
     .map(game => game.name || 'Juego');
 
   drawBackdrop(ctx, width, totalHeight);
@@ -108,8 +106,8 @@ export async function generateTierListPoster(
     padX,
     list,
     gotyGame,
-    gotyImage: gotyGame?.image_url ? imageCache.get(gotyGame.image_url) ?? null : null,
-    ownerName: options?.ownerName ?? null,
+    gotyImage: gotyGame ? imageCache.get(gotyGame) ?? null : null,
+    ownerName: options.ownerName ?? null,
     totalGames: games.length,
     averageScore: stats.averageScore,
     segments: rowLayouts.map(item => ({ id: item.row.id, count: item.games.length }))
@@ -321,7 +319,7 @@ function drawTierRow(
     readonly colsPerRow: number;
     readonly row: TierRow;
     readonly games: readonly Videogame[];
-    readonly imageCache: ReadonlyMap<string, HTMLImageElement | null>;
+    readonly imageCache: ReadonlyMap<Videogame, HTMLImageElement | null>;
   }
 ): void {
   const { x, y, width, height, crestWidth, stagePad, tileW, tileH, tileGap, colsPerRow, row, games, imageCache } =
@@ -388,7 +386,7 @@ function drawTierRow(
     const tileX = startX + col * (tileW + tileGap);
     const tileY = startY + line * (tileH + tileGap);
     const isGoty = row.id === 'S' && idx === 0;
-    const img = game.image_url ? imageCache.get(game.image_url) ?? null : null;
+    const img = imageCache.get(game) ?? null;
 
     drawGameTile(ctx, {
       x: tileX,

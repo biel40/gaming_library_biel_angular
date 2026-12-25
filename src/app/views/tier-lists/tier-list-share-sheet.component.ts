@@ -11,6 +11,7 @@ import {
   untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { GameSearchService } from '../../services/game-search/game-search.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { Videogame } from '../../services/supabase/supabase.service';
 import { AnnualTierList } from './tier-list.models';
@@ -27,6 +28,7 @@ import { buildPosterFilename, generateTierListPoster, TierListPoster } from './t
   imports: [CommonModule]
 })
 export class TierListShareSheetComponent {
+  private readonly _gameSearch = inject(GameSearchService);
   private readonly _storageService = inject(TierListStorageService);
   private readonly _notificationService = inject(NotificationService);
 
@@ -214,7 +216,9 @@ export class TierListShareSheetComponent {
     this._posterFailed.set(false);
     this.replacePoster(null);
     try {
-      const poster = await generateTierListPoster(this.tierList(), this.gamesById());
+      const poster = await generateTierListPoster(this.tierList(), this.gamesById(), {
+        findCoverUrl: title => this._gameSearch.findExactCoverUrl(title)
+      });
       if (request !== this._posterRequest) return null;
       this.replacePoster(poster);
       return poster;

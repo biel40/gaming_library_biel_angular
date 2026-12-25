@@ -61,6 +61,29 @@ describe('GameSearchService (IGDB Edge Function)', () => {
     ]);
   });
 
+  it('selects the exact title even if a different edition ranks first', async () => {
+    invokeFunction.mockResolvedValue({
+      data: [
+        { name: 'Pokémon Legends: Z-A DLC', cover: { image_id: 'other' } },
+        { name: 'Pokémon Legends: Z-A', cover: { image_id: 'co9wzc' } },
+      ],
+      error: null,
+    });
+
+    await expect(service.findExactCoverUrl('Pokemon Legends: Z-A')).resolves.toBe(
+      'https://images.igdb.com/igdb/image/upload/t_cover_big/co9wzc.jpg'
+    );
+  });
+
+  it.each([
+    ['a partial match', [{ name: 'Game II', cover: { image_id: 'other' } }]],
+    ['a missing cover', [{ name: 'Game' }]],
+    ['an ambiguous title', [{ name: 'Game', cover: { image_id: 'one' } }, { name: 'Game', cover: { image_id: 'two' } }]],
+  ])('skips replacement for %s', async (_label, data) => {
+    invokeFunction.mockResolvedValue({ data, error: null });
+    await expect(service.findExactCoverUrl('Game')).resolves.toBeNull();
+  });
+
   it('propagates an Edge Function error', async () => {
     const edgeFunctionError = new Error('IGDB unavailable');
     invokeFunction.mockResolvedValue({ data: null, error: edgeFunctionError });

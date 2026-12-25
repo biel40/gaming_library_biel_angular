@@ -11,6 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { GameCardComponent } from '../../components/game-card/game-card.component';
+import { GameSearchService } from '../../services/game-search/game-search.service';
 import { GenreNormalizerService } from '../../services/genre-normalizer/genre-normalizer.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PublicTierListPayload, SupabaseService, Videogame } from '../../services/supabase/supabase.service';
@@ -36,6 +37,7 @@ const THEME_STORAGE_KEY = 'gaming-library-theme';
 export class SharedTierListComponent implements OnInit, OnDestroy {
   private readonly _route = inject(ActivatedRoute);
   private readonly _supabaseService = inject(SupabaseService);
+  private readonly _gameSearch = inject(GameSearchService);
   private readonly _genreNormalizer = inject(GenreNormalizerService);
   private readonly _notificationService = inject(NotificationService);
 
@@ -174,6 +176,7 @@ export class SharedTierListComponent implements OnInit, OnDestroy {
     this._exportingImage.set(true);
     try {
       const { blob, missingCovers } = await generateTierListPoster(list, this.gamesById(), {
+        findCoverUrl: title => this._gameSearch.findExactCoverUrl(title),
         ownerName: this._ownerName()
       });
       const url = URL.createObjectURL(blob);

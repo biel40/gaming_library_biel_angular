@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildCoverAttempts, loadCoverImage, loadCoverImages } from './tier-list-cover-loader.util';
+import { buildCoverAttempts, loadCoverImage, loadGameCovers } from './tier-list-cover-loader.util';
 
 const COVER = 'https://covers.example/game.jpg?size=big&v=2';
 const okResponse = (): Response => new Response(new Blob(['image']));
@@ -52,19 +52,59 @@ describe('tier list cover loader', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('loads every unique cover with bounded parallelism', async () => {
+  it('recovers a blocked cover when both direct requests and the proxy fail', async () => {
+    const game = { name: 'Pokémon Legends: Z-A', image_url: 'https://images8.alphacoders.com/139/1396965.png' };
+    const igdb = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co9wzc.jpg';
+    const image = new Image();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === game.image_url) throw new TypeError('Failed to fetch');
+      if (url.startsWith('https://wsrv.nl/')) return new Response(null, { status: 400 });
+      return okResponse();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const lookup = vi.fn(async () => igdb);
+    const covers = await loadGameCovers([game], lookup, url => loadCoverImage(url, async () => image));
+
+    expect(lookup).toHaveBeenCalledWith(game.name);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      game.image_url, game.image_url, expect.stringContaining('wsrv.nl'), igdb.replace('big/', 'big_2x/')
+    ]);
+    expect(covers.get(game)).toBe(image);
+  });
+
+  it('isolates failed lookups and resolves shared broken URLs by title without retrying a failed URL', async () => {
+    const games = ['Offline', 'Same URL', 'Unknown', 'Found', 'Found'].map(name => ({ name, image_url: COVER }));
+    const image = new Image();
+    const lookup = vi.fn(async (title: string) => {
+      if (title === 'Offline') throw new Error('IGDB unavailable');
+      if (title === 'Same URL') return COVER;
+      return title === 'Found' ? 'https://covers.example/found.jpg' : null;
+    });
+    const load = vi.fn(async (url: string) => url === COVER ? null : image);
+    const covers = await loadGameCovers(games, lookup, load);
+
+    expect(games.map(game => covers.get(game))).toEqual([null, null, null, image, image]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(lookup).toHaveBeenCalledTimes(4);
+  });
+
+  it('loads each working URL once with bounded parallelism and skips title searches', async () => {
     let active = 0;
     let peak = 0;
     const urls = Array.from({ length: 30 }, (_, i) => `https://covers.example/${i}.jpg`);
-
-    const covers = await loadCoverImages([...urls, urls[0]], async () => {
+    const games = [...urls, urls[0]].map(image_url => ({ name: 'Game', image_url }));
+    const lookup = vi.fn();
+    const load = vi.fn(async () => {
       peak = Math.max(peak, ++active);
       await Promise.resolve();
       active--;
-      return null;
+      return new Image();
     });
+    const covers = await loadGameCovers(games, lookup, load);
 
-    expect(covers.size).toBe(30);
+    expect(covers.size).toBe(31);
+    expect(load).toHaveBeenCalledTimes(30);
+    expect(lookup).not.toHaveBeenCalled();
     expect(peak).toBeLessThanOrEqual(8);
   });
 });

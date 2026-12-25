@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { from, map, Observable } from 'rxjs';
+import { firstValueFrom, from, map, Observable, timeout } from 'rxjs';
 
 import { EdgeFunctionResponse, SupabaseService } from '../supabase/supabase.service';
 
@@ -46,6 +46,16 @@ export class GameSearchService {
     return from(this._supabaseService.invokeFunction<IgdbGame[]>('igdb-games', { search: query })).pipe(
       map((response: EdgeFunctionResponse<IgdbGame[] | null>) => this.mapSearchResponse(response)),
     );
+  }
+
+  public async findExactCoverUrl(title: string): Promise<string | null> {
+    const results = await firstValueFrom(this.searchGames(title).pipe(timeout(8000)));
+    const matches = results.filter(game =>
+      game.name.trim().localeCompare(title, undefined, { sensitivity: 'base' }) === 0
+    );
+    // A name alone cannot distinguish multiple releases with the same title.
+    if (matches.length !== 1 || matches[0].imageUrl === FALLBACK_COVER_URL) return null;
+    return matches[0].imageUrl;
   }
 
   private mapSearchResponse(response: EdgeFunctionResponse<IgdbGame[] | null>): GameSearchResult[] {
@@ -102,4 +112,4 @@ export class GameSearchService {
   private getNames(items: IgdbNamedEntity[] | undefined): string[] {
     return items?.map((item: IgdbNamedEntity) => item.name) ?? [];
   }
-} 
+}

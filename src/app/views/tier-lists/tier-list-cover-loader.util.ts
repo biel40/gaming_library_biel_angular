@@ -1,12 +1,16 @@
+import type { Videogame } from '../../services/supabase/supabase.service';
+
 export interface CoverAttempt {
   readonly url: string;
   readonly cache: RequestCache;
 }
 
 type CoverDecoder = (blob: Blob) => Promise<HTMLImageElement>;
+export type CoverLookup = (title: string) => Promise<string | null>;
 
 const ATTEMPT_TIMEOUT_MS = 8000;
 const MAX_PARALLEL_COVERS = 8;
+const MAX_PARALLEL_LOOKUPS = 2;
 const PROXY_BASE_URL = 'https://wsrv.nl/';
 const IGDB_COVER_SEGMENT = '/t_cover_big/';
 
@@ -62,20 +66,59 @@ export async function loadCoverImage(
   return null;
 }
 
-export async function loadCoverImages(
-  urls: Iterable<string>,
+export async function loadGameCovers(
+  games: readonly Videogame[],
+  findCoverUrl: CoverLookup,
   load: (url: string) => Promise<HTMLImageElement | null> = loadCoverImage
+): Promise<ReadonlyMap<Videogame, HTMLImageElement | null>> {
+  const urls = games.map(game => game.image_url?.trim()).filter((url): url is string => !!url);
+  const originals = await loadCoverImages(urls, load);
+  const covers = new Map<Videogame, HTMLImageElement | null>();
+  const missing = new Map<Videogame, string>();
+  for (const game of games) {
+    const url = game.image_url?.trim();
+    const image = url ? originals.get(url) : null;
+    covers.set(game, image ?? null);
+    const title = game.name?.trim();
+    if (!image && title && url && /^(https?:)?\/\//i.test(url)) {
+      missing.set(game, title);
+    }
+  }
+
+  if (!missing.size) return covers;
+
+  // Games sharing a broken URL may need different replacements.
+  const replacements = await loadCoverImages(missing.values(), async title => {
+    try {
+      const url = await findCoverUrl(title);
+      if (!url) return null;
+      if (originals.has(url)) return originals.get(url) ?? null;
+      return await load(url);
+    } catch {
+      return null;
+    }
+  }, MAX_PARALLEL_LOOKUPS);
+  for (const [game, title] of missing) {
+    covers.set(game, replacements.get(title) ?? null);
+  }
+  return covers;
+}
+
+export async function loadCoverImages(
+  keys: Iterable<string>,
+  load: (key: string) => Promise<HTMLImageElement | null> = loadCoverImage,
+  limit = MAX_PARALLEL_COVERS
 ): Promise<ReadonlyMap<string, HTMLImageElement | null>> {
-  const pending = Array.from(new Set(urls));
+  const pending = Array.from(new Set(keys));
   const covers = new Map<string, HTMLImageElement | null>();
 
   const worker = async (): Promise<void> => {
-    for (let url = pending.shift(); url !== undefined; url = pending.shift()) {
-      covers.set(url, await load(url));
+    for (let key = pending.shift(); key !== undefined; key = pending.shift()) {
+      covers.set(key, await load(key));
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_COVERS, pending.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(limit, pending.length) }, worker));
   return covers;
 }
 
